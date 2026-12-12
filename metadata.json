@@ -1,0 +1,6 @@
+{
+  "name": "Advanced Technology | تقنية متقدمة",
+  "description": "الموقع المؤسسي ولوحة التحكم لشركة Advanced Technology | تقنية متقدمة — حلول الويب، الأنظمة الإدارية، الشبكات، المراقبة، السحابة، إنترنت الأشياء، الأمن السيبراني والذكاء الاصطناعي.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
