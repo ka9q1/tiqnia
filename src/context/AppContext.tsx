@@ -15,21 +15,25 @@ import {
   sanitizeSafeUrl,
   type CmsSnapshot,
 } from '../lib/cmsRepository';
-import { isSupabaseConfigured } from '../lib/supabaseClient';
+import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabaseClient';
+import { applyRuntimeThemeToDocument, DEFAULT_GLOBAL_THEME } from '../lib/themeEngine';
 import { smoothScrollToElement, smoothScrollToTop } from '../lib/smoothScroll';
 import { sendAnalyticsHeartbeat, trackAnalyticsEvent } from '../lib/analyticsClient';
 import type {
   AdvisorRecommendation,
   FaqItem,
+  GlobalThemeSettings,
   Language,
   MediaAsset,
   PageContent,
+  PageThemeOverride,
   ProjectItem,
   QuotePrefill,
   SeoMetaItem,
   ServiceItem,
   SiteSettings,
   ThemeMode,
+  ThemePreset,
 } from '../types/cms';
 
 interface NetworkConnectionLike {
@@ -75,6 +79,9 @@ interface AppContextValue {
   faqs: FaqItem[];
   media: MediaAsset[];
   seo: SeoMetaItem[];
+  themeSettings: GlobalThemeSettings;
+  pageThemes: PageThemeOverride[];
+  themePresets: ThemePreset[];
   refreshCms: () => Promise<void>;
   advisorRecommendation: AdvisorRecommendation | null;
   setAdvisorRecommendation: (rec: AdvisorRecommendation | null) => void;
@@ -173,6 +180,9 @@ export function AppProvider({
     seo: DEFAULT_SEO_META,
     admins: [],
     logs: [],
+    themeSettings: DEFAULT_GLOBAL_THEME,
+    pageThemes: [],
+    themePresets: [],
   });
 
   const refreshCms = useCallback(async (silent = false) => {
@@ -223,10 +233,79 @@ export function AppProvider({
       // EventSource unavailable
     }
 
+    // Cross-device real-time sync via Supabase Realtime (Broadcast + Postgres Changes)
+    let realtimeDebounce: number | null = null;
+    const scheduleRealtimeRefresh = () => {
+      if (realtimeDebounce !== null) window.clearTimeout(realtimeDebounce);
+      realtimeDebounce = window.setTimeout(() => {
+        realtimeDebounce = null;
+        void refreshCms(true);
+      }, 250);
+    };
+
+    const sbClient = isSupabaseConfigured() ? getSupabaseClient() : null;
+    const realtimeChannel = sbClient
+      ? sbClient
+          .channel('at_cms_realtime_v1', { config: { broadcast: { self: false } } })
+          .on('broadcast', { event: 'cms_changed' }, () => {
+            scheduleRealtimeRefresh();
+          })
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'site_settings' },
+            scheduleRealtimeRefresh
+          )
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'page_contents' },
+            scheduleRealtimeRefresh
+          )
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'theme_settings' },
+            scheduleRealtimeRefresh
+          )
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'page_themes' },
+            scheduleRealtimeRefresh
+          )
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'theme_presets' },
+            scheduleRealtimeRefresh
+          )
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'services' },
+            scheduleRealtimeRefresh
+          )
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'projects' },
+            scheduleRealtimeRefresh
+          )
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'faqs' },
+            scheduleRealtimeRefresh
+          )
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'seo_meta' },
+            scheduleRealtimeRefresh
+          )
+          .subscribe()
+      : null;
+
     return () => {
       window.removeEventListener(CMS_LIVE_EVENT, onLiveEvent);
       channel?.close();
       eventSource?.close();
+      if (realtimeDebounce !== null) window.clearTimeout(realtimeDebounce);
+      if (sbClient && realtimeChannel) {
+        void sbClient.removeChannel(realtimeChannel);
+      }
     };
   }, [refreshCms]);
 
@@ -305,6 +384,26 @@ export function AppProvider({
     }
   }, [isDark, isAdminPortal]);
 
+  // Silent dynamic CSS variable & per-page theme injection (strict no-op when uncustomized or in Admin Portal)
+  useEffect(() => {
+    applyRuntimeThemeToDocument(route, snapshot.themeSettings, snapshot.pageThemes, isAdminPortal);
+  }, [route, snapshot.themeSettings, snapshot.pageThemes, isAdminPortal]);
+
+  // Sync dynamic favicon when customized from Admin Dashboard
+  useEffect(() => {
+    const iconUrl = snapshot.settings.faviconUrl?.trim();
+    if (!iconUrl) return;
+    let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (!link) {
+      link = document.createElement('link');
+      link.rel = 'icon';
+      document.head.appendChild(link);
+    }
+    if (link.getAttribute('href') !== iconUrl) {
+      link.setAttribute('href', iconUrl);
+    }
+  }, [snapshot.settings.faviconUrl]);
+
   useEffect(() => {
     const onPopState = () => {
       setRoute(window.location.pathname || '/');
@@ -316,7 +415,14 @@ export function AppProvider({
 
   // Automatic real-time visitor analytics (excludes /admin routes and standalone admin portal)
   useEffect(() => {
-    if (isAdminPortal || route === '/admin' || route.startsWith('/admin/')) return;
+    if (
+      isAdminPortal ||
+      route === '/admin' ||
+      route.startsWith('/admin/') ||
+      route === '/admintiqnia' ||
+      route.startsWith('/admintiqnia/')
+    )
+      return;
     const normalizedPath = route || '/';
     void trackAnalyticsEvent({
       type: 'page_view',
@@ -351,7 +457,14 @@ export function AppProvider({
 
   // Active visitor heartbeat every 45s while viewing public pages
   useEffect(() => {
-    if (isAdminPortal || route === '/admin' || route.startsWith('/admin/')) return;
+    if (
+      isAdminPortal ||
+      route === '/admin' ||
+      route.startsWith('/admin/') ||
+      route === '/admintiqnia' ||
+      route.startsWith('/admintiqnia/')
+    )
+      return;
     const sendBeat = () => {
       if (document.visibilityState === 'visible') {
         void sendAnalyticsHeartbeat({ path: route || '/', lang });
@@ -643,6 +756,9 @@ export function AppProvider({
         faqs: snapshot.faqs,
         media: snapshot.media,
         seo: snapshot.seo,
+        themeSettings: snapshot.themeSettings,
+        pageThemes: snapshot.pageThemes,
+        themePresets: snapshot.themePresets,
         refreshCms: () => refreshCms(true),
         advisorRecommendation,
         setAdvisorRecommendation,

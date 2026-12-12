@@ -10,3 +10,4 @@ coverage/
 data/*.db
 data/*.db-*
 data/*.sqlite*
+data/*.json

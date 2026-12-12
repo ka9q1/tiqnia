@@ -14,17 +14,30 @@ import type {
   AdminProfile,
   AdminRole,
   FaqItem,
+  GlobalThemeSettings,
   InquiryItem,
   InquiryStatus,
   MediaAsset,
   PageContent,
+  PageThemeOverride,
   ProjectItem,
+  SectionVisibility,
   SeoMetaItem,
   ServiceItem,
   SiteSettings,
+  SocialLinks,
   ThemeMode,
+  ThemePreset,
 } from '../types/cms';
 import { getSupabaseClient, isSupabaseConfigured } from './supabaseClient';
+import {
+  DEFAULT_GLOBAL_THEME,
+  DEFAULT_THEME_COLORS,
+  DEFAULT_THEME_GRADIENTS,
+  normalizeThemeColors,
+  normalizeThemeGradients,
+  PUBLIC_THEME_ROUTES,
+} from './themeEngine';
 
 const LOCAL_CACHE_KEY = 'at_cms_preview_store_v1';
 const LOCAL_CACHE_VERSION = 7;
@@ -80,6 +93,9 @@ export interface CmsSnapshot {
   seo: SeoMetaItem[];
   admins: AdminProfile[];
   logs: ActivityLogItem[];
+  themeSettings: GlobalThemeSettings;
+  pageThemes: PageThemeOverride[];
+  themePresets: ThemePreset[];
 }
 
 interface StoredCmsPayload extends Partial<CmsSnapshot> {
@@ -109,6 +125,32 @@ function normalizeThemeMode(val: unknown): ThemeMode {
   return DEFAULT_SITE_SETTINGS.themeMode;
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function broadcastSupabaseCmsChange(entity: string): void {
+  const client = getSupabaseClient();
+  if (!client || !isSupabaseConfigured()) return;
+  const payload = { entity, updatedAt: new Date().toISOString() };
+  for (const channelName of ['at_cms_realtime_v1', 'at_admin_realtime_v1']) {
+    try {
+      const ch = client.channel(channelName);
+      ch.subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          void ch
+            .send({ type: 'broadcast', event: 'cms_changed', payload })
+            .finally(() => {
+              setTimeout(() => {
+                void client.removeChannel(ch);
+              }, 300);
+            });
+        }
+      });
+    } catch {
+      // Ignore transient realtime broadcast errors
+    }
+  }
+}
+
 export function notifyLiveCmsUpdate(snapshot: CmsSnapshot): void {
   if (typeof window === 'undefined') return;
   try {
@@ -125,6 +167,7 @@ export function notifyLiveCmsUpdate(snapshot: CmsSnapshot): void {
   } catch {
     // Ignore BroadcastChannel errors
   }
+  broadcastSupabaseCmsChange('snapshot');
 }
 
 async function fetchServerCmsState(): Promise<StoredCmsPayload | null> {
@@ -173,6 +216,38 @@ function getDefaultSnapshot(): CmsSnapshot {
     seo: DEFAULT_SEO_META,
     admins: DEFAULT_ADMIN_PROFILES,
     logs: DEFAULT_ACTIVITY_LOGS,
+    themeSettings: DEFAULT_GLOBAL_THEME,
+    pageThemes: [],
+    themePresets: [],
+  };
+}
+
+function normalizeSectionVisibility(raw: unknown): SectionVisibility {
+  const base = DEFAULT_SITE_SETTINGS.sectionVisibility!;
+  if (!raw || typeof raw !== 'object') return { ...base };
+  const obj = raw as Partial<SectionVisibility>;
+  return {
+    hero: obj.hero !== false,
+    about: obj.about !== false,
+    services: obj.services !== false,
+    whyUs: obj.whyUs !== false,
+    approach: obj.approach !== false,
+    projects: obj.projects !== false,
+    systems: obj.systems !== false,
+    faq: obj.faq !== false,
+    startProject: obj.startProject !== false,
+  };
+}
+
+function normalizeSocialLinks(raw: unknown, fallbackFacebook = ''): SocialLinks {
+  const obj = raw && typeof raw === 'object' ? (raw as Partial<SocialLinks>) : {};
+  return {
+    facebook: sanitizeSafeUrl(obj.facebook || fallbackFacebook || ''),
+    instagram: sanitizeSafeUrl(obj.instagram || ''),
+    x: sanitizeSafeUrl(obj.x || ''),
+    linkedin: sanitizeSafeUrl(obj.linkedin || ''),
+    youtube: sanitizeSafeUrl(obj.youtube || ''),
+    whatsapp: (obj.whatsapp || '').trim().slice(0, 64),
   };
 }
 
@@ -314,7 +389,12 @@ function normalizeStoredSnapshot(parsed: StoredCmsPayload): CmsSnapshot {
       : [];
 
   return {
-    settings: mergedSettings,
+    settings: {
+      ...mergedSettings,
+      faviconUrl: mergedSettings.faviconUrl || defaults.settings.faviconUrl,
+      socialLinks: normalizeSocialLinks(mergedSettings.socialLinks, mergedSettings.facebookUrl),
+      sectionVisibility: normalizeSectionVisibility(mergedSettings.sectionVisibility),
+    },
     content: migrateLegacyContent(parsed.content, defaults.content, storedVersion),
     services: migratedServices,
     projects: migratedProjects,
@@ -334,6 +414,18 @@ function normalizeStoredSnapshot(parsed: StoredCmsPayload): CmsSnapshot {
         : defaults.seo,
     admins: Array.isArray(parsed.admins) ? parsed.admins : defaults.admins,
     logs: Array.isArray(parsed.logs) ? parsed.logs : defaults.logs,
+    themeSettings: parsed.themeSettings
+      ? {
+          id: parsed.themeSettings.id || 'default',
+          isCustomized: Boolean(parsed.themeSettings.isCustomized),
+          colors: normalizeThemeColors(parsed.themeSettings.colors),
+          gradients: normalizeThemeGradients(parsed.themeSettings.gradients),
+          activePresetId: parsed.themeSettings.activePresetId ?? null,
+          updatedAt: parsed.themeSettings.updatedAt || DEFAULT_GLOBAL_THEME.updatedAt,
+        }
+      : DEFAULT_GLOBAL_THEME,
+    pageThemes: Array.isArray(parsed.pageThemes) ? parsed.pageThemes : [],
+    themePresets: Array.isArray(parsed.themePresets) ? parsed.themePresets : [],
   };
 }
 
@@ -424,29 +516,47 @@ export async function fetchPublicCmsData(): Promise<RepositoryResult<CmsSnapshot
   }
 
   try {
-    const [settingsRes, contentRes, servicesRes, projectsRes, faqsRes, mediaRes, seoRes] =
-      await Promise.all([
-        client.from('site_settings').select('*').eq('id', 'default').maybeSingle(),
-        client.from('pages_content').select('*').eq('id', 'main').maybeSingle(),
-        client.from('services').select('*').order('sort_order', { ascending: true }),
-        client.from('projects').select('*').order('updated_at', { ascending: false }),
-        client.from('faqs').select('*').order('sort_order', { ascending: true }),
-        client.from('media_assets').select('*').order('created_at', { ascending: false }),
-        client.from('seo_meta').select('*'),
-      ]);
+    const [
+      settingsRes,
+      contentRes,
+      servicesRes,
+      projectsRes,
+      faqsRes,
+      mediaRes,
+      seoRes,
+      themeRes,
+      pageThemesRes,
+      presetsRes,
+    ] = await Promise.all([
+      client.from('site_settings').select('*').eq('id', 'default').maybeSingle(),
+      client.from('page_contents').select('*').eq('id', 'main').maybeSingle(),
+      client.from('services').select('*').order('sort_order', { ascending: true }),
+      client.from('projects').select('*').order('updated_at', { ascending: false }),
+      client.from('faqs').select('*').order('sort_order', { ascending: true }),
+      client.from('media_assets').select('*').order('created_at', { ascending: false }),
+      client.from('seo_meta').select('*'),
+      client.from('theme_settings').select('*').eq('id', 'default').maybeSingle(),
+      client.from('page_themes').select('*').order('route_path', { ascending: true }),
+      client.from('theme_presets').select('*').order('created_at', { ascending: false }),
+    ]);
 
-    const hasTableError =
-      settingsRes.error ||
-      contentRes.error ||
-      servicesRes.error ||
-      projectsRes.error ||
-      faqsRes.error;
+    // Graceful read fallback to legacy pages_content if page_contents not yet created
+    let resolvedContentRow = contentRes.data;
+    if (contentRes.error && !resolvedContentRow) {
+      const legacyContentRes = await client.from('pages_content').select('*').eq('id', 'main').maybeSingle();
+      if (!legacyContentRes.error) {
+        resolvedContentRow = legacyContentRes.data;
+      }
+    }
 
-    if (hasTableError) {
+    const hasCoreTableError =
+      settingsRes.error && servicesRes.error && projectsRes.error && faqsRes.error;
+
+    if (hasCoreTableError) {
       return {
         data: local,
         source: 'local_preview',
-        error: hasTableError.message,
+        error: settingsRes.error?.message || 'Supabase tables not initialized yet',
       };
     }
 
@@ -463,6 +573,12 @@ export async function fetchPublicCmsData(): Promise<RepositoryResult<CmsSnapshot
           locationEn: settingsRes.data.location_en,
           facebookUrl: settingsRes.data.facebook_url || '',
           logoUrl: settingsRes.data.logo_url,
+          faviconUrl: settingsRes.data.favicon_url || settingsRes.data.logo_url || local.settings.faviconUrl,
+          socialLinks: normalizeSocialLinks(
+            settingsRes.data.social_links,
+            settingsRes.data.facebook_url || local.settings.facebookUrl
+          ),
+          sectionVisibility: normalizeSectionVisibility(settingsRes.data.section_visibility),
           defaultLang: settingsRes.data.default_lang === 'en' ? 'en' : 'ar',
           themeMode: normalizeThemeMode(settingsRes.data.theme_mode ?? local.settings.themeMode),
           showThemeToggle:
@@ -473,9 +589,53 @@ export async function fetchPublicCmsData(): Promise<RepositoryResult<CmsSnapshot
         }
       : local.settings;
 
-    const mappedContent: PageContent = contentRes.data?.payload
-      ? { ...local.content, ...(contentRes.data.payload as Partial<PageContent>) }
+    const mappedContent: PageContent = resolvedContentRow?.payload
+      ? { ...local.content, ...(resolvedContentRow.payload as Partial<PageContent>) }
       : local.content;
+
+    const mappedThemeSettings: GlobalThemeSettings =
+      !themeRes.error && themeRes.data
+        ? {
+            id: themeRes.data.id || 'default',
+            isCustomized: Boolean(themeRes.data.is_customized),
+            colors: normalizeThemeColors(themeRes.data.colors, DEFAULT_THEME_COLORS),
+            gradients: normalizeThemeGradients(themeRes.data.gradients, DEFAULT_THEME_GRADIENTS),
+            activePresetId: themeRes.data.active_preset_id ?? null,
+            updatedAt: themeRes.data.updated_at || new Date().toISOString(),
+          }
+        : local.themeSettings;
+
+    const mappedPageThemes: PageThemeOverride[] =
+      !pageThemesRes.error && Array.isArray(pageThemesRes.data)
+        ? pageThemesRes.data.map((row) => {
+            const routeMeta = PUBLIC_THEME_ROUTES.find((r) => r.routePath === row.route_path);
+            return {
+              id: row.id,
+              routePath: row.route_path,
+              labelAr: row.label_ar || routeMeta?.labelAr || row.route_path,
+              labelEn: row.label_en || routeMeta?.labelEn || row.route_path,
+              isEnabled: Boolean(row.is_enabled),
+              colors: normalizeThemeColors(row.colors, mappedThemeSettings.colors),
+              gradients: normalizeThemeGradients(row.gradients, mappedThemeSettings.gradients),
+              updatedAt: row.updated_at || new Date().toISOString(),
+            };
+          })
+        : local.pageThemes;
+
+    const mappedPresets: ThemePreset[] =
+      !presetsRes.error && Array.isArray(presetsRes.data)
+        ? presetsRes.data.map((row) => ({
+            id: row.id,
+            nameAr: row.name_ar || 'قالب مخصص',
+            nameEn: row.name_en || 'Custom Preset',
+            descriptionAr: row.description_ar || '',
+            descriptionEn: row.description_en || '',
+            colors: normalizeThemeColors(row.colors, DEFAULT_THEME_COLORS),
+            gradients: normalizeThemeGradients(row.gradients, DEFAULT_THEME_GRADIENTS),
+            isSystem: Boolean(row.is_system),
+            createdAt: row.created_at || new Date().toISOString(),
+          }))
+        : local.themePresets;
 
     const mappedServices: ServiceItem[] =
       servicesRes.data && servicesRes.data.length > 0
@@ -568,17 +728,23 @@ export async function fetchPublicCmsData(): Promise<RepositoryResult<CmsSnapshot
           }))
         : local.seo;
 
+    const nextSnapshot: CmsSnapshot = {
+      ...local,
+      settings: mappedSettings,
+      content: mappedContent,
+      services: mappedServices,
+      projects: mappedProjects,
+      faqs: mappedFaqs,
+      media: mappedMedia,
+      seo: mappedSeo,
+      themeSettings: mappedThemeSettings,
+      pageThemes: mappedPageThemes,
+      themePresets: mappedPresets,
+    };
+    writeLocalStore(nextSnapshot);
+
     return {
-      data: {
-        ...local,
-        settings: mappedSettings,
-        content: mappedContent,
-        services: mappedServices,
-        projects: mappedProjects,
-        faqs: mappedFaqs,
-        media: mappedMedia,
-        seo: mappedSeo,
-      },
+      data: nextSnapshot,
       source: 'supabase',
     };
   } catch (err) {
@@ -747,6 +913,7 @@ export async function submitContactInquiry(payload: {
     if (error) {
       return { ok: false, persistedTo: 'supabase', error: error.message };
     }
+    broadcastSupabaseCmsChange('inquiries');
     return { ok: true, persistedTo: 'supabase' };
   }
 
@@ -774,11 +941,17 @@ export async function saveSiteSettings(
 ): Promise<{ ok: boolean; error?: string }> {
   const client = getSupabaseClient();
   const safeLogo = sanitizeSafeImageUrl(settings.logoUrl) || DEFAULT_SITE_SETTINGS.logoUrl;
-  const safeFacebook = sanitizeSafeUrl(settings.facebookUrl);
+  const safeFavicon = sanitizeSafeImageUrl(settings.faviconUrl || '') || safeLogo;
+  const safeFacebook = sanitizeSafeUrl(settings.facebookUrl || settings.socialLinks?.facebook || '');
+  const safeSocials = normalizeSocialLinks(settings.socialLinks, safeFacebook);
+  const safeVisibility = normalizeSectionVisibility(settings.sectionVisibility);
   const nextSettings: SiteSettings = {
     ...settings,
     logoUrl: safeLogo,
-    facebookUrl: safeFacebook,
+    faviconUrl: safeFavicon,
+    facebookUrl: safeFacebook || safeSocials.facebook || '',
+    socialLinks: { ...safeSocials, facebook: safeFacebook || safeSocials.facebook || '' },
+    sectionVisibility: safeVisibility,
     themeMode: normalizeThemeMode(settings.themeMode),
     showThemeToggle: settings.showThemeToggle !== false,
     updatedAt: new Date().toISOString(),
@@ -800,14 +973,27 @@ export async function saveSiteSettings(
       default_lang: nextSettings.defaultLang,
       updated_at: nextSettings.updatedAt,
     };
-    const { error } = await client.from('site_settings').upsert({
+    const extendedPayload = {
       ...corePayload,
+      favicon_url: nextSettings.faviconUrl,
+      social_links: nextSettings.socialLinks,
+      section_visibility: nextSettings.sectionVisibility,
       theme_mode: nextSettings.themeMode,
       show_theme_toggle: nextSettings.showThemeToggle,
-    });
+    };
+    const { error } = await client.from('site_settings').upsert(extendedPayload);
     if (error && /column .* does not exist/i.test(error.message)) {
-      const { error: fallbackErr } = await client.from('site_settings').upsert(corePayload);
-      if (fallbackErr) return { ok: false, error: fallbackErr.message };
+      const { error: fallbackErr } = await client.from('site_settings').upsert({
+        ...corePayload,
+        theme_mode: nextSettings.themeMode,
+        show_theme_toggle: nextSettings.showThemeToggle,
+      });
+      if (fallbackErr && /column .* does not exist/i.test(fallbackErr.message)) {
+        const { error: minimalErr } = await client.from('site_settings').upsert(corePayload);
+        if (minimalErr) return { ok: false, error: minimalErr.message };
+      } else if (fallbackErr) {
+        return { ok: false, error: fallbackErr.message };
+      }
     } else if (error) {
       return { ok: false, error: error.message };
     }
@@ -815,14 +1001,28 @@ export async function saveSiteSettings(
     local.settings = nextSettings;
     writeLocalStore(local);
     notifyLiveCmsUpdate(local);
-    await recordActivityLog(actor.email, actor.role, 'UPDATE_SETTINGS', 'site_settings', `Updated site settings (theme: ${nextSettings.themeMode})`, 'default');
+    await recordActivityLog(
+      actor.email,
+      actor.role,
+      'UPDATE_SETTINGS',
+      'site_settings',
+      `Updated site settings (theme: ${nextSettings.themeMode})`,
+      'default'
+    );
     return { ok: true };
   }
 
   const local = readLocalStore();
   local.settings = nextSettings;
   await commitCmsMutation(local);
-  await recordActivityLog(actor.email, actor.role, 'UPDATE_SETTINGS', 'site_settings', `Updated site settings (theme: ${nextSettings.themeMode})`, 'default');
+  await recordActivityLog(
+    actor.email,
+    actor.role,
+    'UPDATE_SETTINGS',
+    'site_settings',
+    `Updated site settings (theme: ${nextSettings.themeMode})`,
+    'default'
+  );
   return { ok: true };
 }
 
@@ -834,30 +1034,56 @@ export async function savePageContent(
     ...content,
     heroBackdropUrl: sanitizeSafeImageUrl(content.heroBackdropUrl || '') || DEFAULT_PAGE_CONTENT.heroBackdropUrl,
     introImageUrl: sanitizeSafeImageUrl(content.introImageUrl || '') || DEFAULT_PAGE_CONTENT.introImageUrl,
-    approachBackdropUrl: sanitizeSafeImageUrl(content.approachBackdropUrl || '') || DEFAULT_PAGE_CONTENT.approachBackdropUrl,
-    techShowcaseImageUrl: sanitizeSafeImageUrl(content.techShowcaseImageUrl || '') || DEFAULT_PAGE_CONTENT.techShowcaseImageUrl,
+    approachBackdropUrl:
+      sanitizeSafeImageUrl(content.approachBackdropUrl || '') || DEFAULT_PAGE_CONTENT.approachBackdropUrl,
+    techShowcaseImageUrl:
+      sanitizeSafeImageUrl(content.techShowcaseImageUrl || '') || DEFAULT_PAGE_CONTENT.techShowcaseImageUrl,
     ctaBackdropUrl: sanitizeSafeImageUrl(content.ctaBackdropUrl || '') || DEFAULT_PAGE_CONTENT.ctaBackdropUrl,
   };
   const client = getSupabaseClient();
   if (client && isSupabaseConfigured()) {
-    const { error } = await client.from('pages_content').upsert({
+    const nowIso = new Date().toISOString();
+    const { error } = await client.from('page_contents').upsert({
       id: 'main',
       payload: sanitizedContent,
-      updated_at: new Date().toISOString(),
+      updated_at: nowIso,
     });
-    if (error) return { ok: false, error: error.message };
+    if (error && /relation .*page_contents.* does not exist/i.test(error.message)) {
+      const { error: legacyErr } = await client.from('pages_content').upsert({
+        id: 'main',
+        payload: sanitizedContent,
+        updated_at: nowIso,
+      });
+      if (legacyErr) return { ok: false, error: legacyErr.message };
+    } else if (error) {
+      return { ok: false, error: error.message };
+    }
     const local = readLocalStore();
     local.content = sanitizedContent;
     writeLocalStore(local);
     notifyLiveCmsUpdate(local);
-    await recordActivityLog(actor.email, actor.role, 'UPDATE_CONTENT', 'pages_content', 'Updated bilingual page copy & imagery', 'main');
+    await recordActivityLog(
+      actor.email,
+      actor.role,
+      'UPDATE_CONTENT',
+      'page_contents',
+      'Updated bilingual page copy & imagery',
+      'main'
+    );
     return { ok: true };
   }
 
   const local = readLocalStore();
   local.content = sanitizedContent;
   await commitCmsMutation(local);
-  await recordActivityLog(actor.email, actor.role, 'UPDATE_CONTENT', 'pages_content', 'Updated bilingual page copy & imagery', 'main');
+  await recordActivityLog(
+    actor.email,
+    actor.role,
+    'UPDATE_CONTENT',
+    'page_contents',
+    'Updated bilingual page copy & imagery',
+    'main'
+  );
   return { ok: true };
 }
 
@@ -874,8 +1100,33 @@ export async function upsertService(
   };
 
   if (client && isSupabaseConfigured()) {
-    const { error } = await client.from('services').upsert({
-      id: next.id.startsWith('srv-') ? undefined : next.id,
+    // If Supabase services table is still empty on first edit, preserve sibling defaults so editing 1 service never hides the rest
+    const { count } = await client.from('services').select('id', { count: 'exact', head: true });
+    if (count === 0) {
+      const siblingDefaults = DEFAULT_SERVICES.filter((d) => d.slug !== next.slug).map((d) => ({
+        slug: d.slug,
+        category: d.category,
+        title_ar: d.titleAr,
+        title_en: d.titleEn,
+        short_desc_ar: d.shortDescAr,
+        short_desc_en: d.shortDescEn,
+        problem_ar: d.problemAr,
+        problem_en: d.problemEn,
+        solution_ar: d.solutionAr,
+        solution_en: d.solutionEn,
+        benefits_ar: d.benefitsAr,
+        benefits_en: d.benefitsEn,
+        image_url: d.imageUrl,
+        sort_order: d.sortOrder,
+        is_published: d.isPublished,
+        updated_at: next.updatedAt,
+      }));
+      if (siblingDefaults.length > 0) {
+        await client.from('services').upsert(siblingDefaults, { onConflict: 'slug' });
+      }
+    }
+
+    const rowPayload: Record<string, unknown> = {
       slug: next.slug,
       category: next.category,
       title_ar: next.titleAr,
@@ -892,9 +1143,15 @@ export async function upsertService(
       sort_order: next.sortOrder,
       is_published: next.isPublished,
       updated_at: next.updatedAt,
-    }, { onConflict: 'slug' });
+    };
+    if (UUID_RE.test(next.id)) {
+      rowPayload.id = next.id;
+    }
+
+    const { error } = await client.from('services').upsert(rowPayload, { onConflict: 'slug' });
     if (error) return { ok: false, error: error.message };
     await recordActivityLog(actor.email, actor.role, 'UPSERT_SERVICE', 'services', `Saved service: ${next.slug}`, next.id);
+    broadcastSupabaseCmsChange('services');
     return { ok: true };
   }
 
@@ -917,9 +1174,36 @@ export async function deleteService(
 ): Promise<{ ok: boolean; error?: string }> {
   const client = getSupabaseClient();
   if (client && isSupabaseConfigured()) {
-    const { error } = await client.from('services').delete().eq('id', id);
-    if (error) return { ok: false, error: error.message };
+    if (UUID_RE.test(id)) {
+      const { error } = await client.from('services').delete().eq('id', id);
+      if (error) return { ok: false, error: error.message };
+    } else {
+      // Seed remaining default services excluding deleted seed item so the deletion persists cleanly in Supabase
+      const remaining = DEFAULT_SERVICES.filter((d) => d.id !== id).map((d) => ({
+        slug: d.slug,
+        category: d.category,
+        title_ar: d.titleAr,
+        title_en: d.titleEn,
+        short_desc_ar: d.shortDescAr,
+        short_desc_en: d.shortDescEn,
+        problem_ar: d.problemAr,
+        problem_en: d.problemEn,
+        solution_ar: d.solutionAr,
+        solution_en: d.solutionEn,
+        benefits_ar: d.benefitsAr,
+        benefits_en: d.benefitsEn,
+        image_url: d.imageUrl,
+        sort_order: d.sortOrder,
+        is_published: d.isPublished,
+        updated_at: new Date().toISOString(),
+      }));
+      if (remaining.length > 0) {
+        const { error } = await client.from('services').upsert(remaining, { onConflict: 'slug' });
+        if (error) return { ok: false, error: error.message };
+      }
+    }
     await recordActivityLog(actor.email, actor.role, 'DELETE_SERVICE', 'services', 'Deleted service', id);
+    broadcastSupabaseCmsChange('services');
     return { ok: true };
   }
 
@@ -949,8 +1233,7 @@ export async function upsertProject(
   };
 
   if (client && isSupabaseConfigured()) {
-    const corePayload = {
-      id: next.id || undefined,
+    const corePayload: Record<string, unknown> = {
       slug: next.slug,
       title_ar: next.titleAr,
       title_en: next.titleEn,
@@ -968,6 +1251,9 @@ export async function upsertProject(
       is_published: next.isPublished,
       updated_at: next.updatedAt,
     };
+    if (UUID_RE.test(next.id)) {
+      corePayload.id = next.id;
+    }
 
     const extendedPayload = {
       ...corePayload,
@@ -989,6 +1275,7 @@ export async function upsertProject(
     }
 
     await recordActivityLog(actor.email, actor.role, 'UPSERT_PROJECT', 'projects', `Saved project: ${next.slug}`, next.id);
+    broadcastSupabaseCmsChange('projects');
     return { ok: true };
   }
 
@@ -1128,9 +1415,12 @@ export async function deleteProject(
 ): Promise<{ ok: boolean; error?: string }> {
   const client = getSupabaseClient();
   if (client && isSupabaseConfigured()) {
-    const { error } = await client.from('projects').delete().eq('id', id);
-    if (error) return { ok: false, error: error.message };
+    if (UUID_RE.test(id)) {
+      const { error } = await client.from('projects').delete().eq('id', id);
+      if (error) return { ok: false, error: error.message };
+    }
     await recordActivityLog(actor.email, actor.role, 'DELETE_PROJECT', 'projects', 'Deleted project', id);
+    broadcastSupabaseCmsChange('projects');
     return { ok: true };
   }
 
@@ -1147,17 +1437,37 @@ export async function upsertFaq(
 ): Promise<{ ok: boolean; error?: string }> {
   const client = getSupabaseClient();
   if (client && isSupabaseConfigured()) {
-    const { error } = await client.from('faqs').upsert({
-      id: faq.id.startsWith('faq-') ? undefined : faq.id,
+    const { count } = await client.from('faqs').select('id', { count: 'exact', head: true });
+    if (count === 0) {
+      const siblingFaqs = DEFAULT_FAQS.filter((d) => d.id !== faq.id).map((d) => ({
+        question_ar: d.questionAr,
+        question_en: d.questionEn,
+        answer_ar: d.answerAr,
+        answer_en: d.answerEn,
+        sort_order: d.sortOrder,
+        is_published: d.isPublished,
+      }));
+      if (siblingFaqs.length > 0) {
+        await client.from('faqs').insert(siblingFaqs);
+      }
+    }
+
+    const rowPayload: Record<string, unknown> = {
       question_ar: faq.questionAr,
       question_en: faq.questionEn,
       answer_ar: faq.answerAr,
       answer_en: faq.answerEn,
       sort_order: faq.sortOrder,
       is_published: faq.isPublished,
-    });
+    };
+    if (UUID_RE.test(faq.id)) {
+      rowPayload.id = faq.id;
+    }
+
+    const { error } = await client.from('faqs').upsert(rowPayload);
     if (error) return { ok: false, error: error.message };
     await recordActivityLog(actor.email, actor.role, 'UPSERT_FAQ', 'faqs', 'Updated FAQ item', faq.id);
+    broadcastSupabaseCmsChange('faqs');
     return { ok: true };
   }
 
@@ -1177,9 +1487,25 @@ export async function deleteFaq(
 ): Promise<{ ok: boolean; error?: string }> {
   const client = getSupabaseClient();
   if (client && isSupabaseConfigured()) {
-    const { error } = await client.from('faqs').delete().eq('id', id);
-    if (error) return { ok: false, error: error.message };
+    if (UUID_RE.test(id)) {
+      const { error } = await client.from('faqs').delete().eq('id', id);
+      if (error) return { ok: false, error: error.message };
+    } else {
+      const remaining = DEFAULT_FAQS.filter((d) => d.id !== id).map((d) => ({
+        question_ar: d.questionAr,
+        question_en: d.questionEn,
+        answer_ar: d.answerAr,
+        answer_en: d.answerEn,
+        sort_order: d.sortOrder,
+        is_published: d.isPublished,
+      }));
+      if (remaining.length > 0) {
+        const { error } = await client.from('faqs').insert(remaining);
+        if (error) return { ok: false, error: error.message };
+      }
+    }
     await recordActivityLog(actor.email, actor.role, 'DELETE_FAQ', 'faqs', 'Deleted FAQ item', id);
+    broadcastSupabaseCmsChange('faqs');
     return { ok: true };
   }
 
@@ -1200,6 +1526,7 @@ export async function updateInquiryStatus(
     const { error } = await client.from('inquiries').update({ status }).eq('id', id);
     if (error) return { ok: false, error: error.message };
     await recordActivityLog(actor.email, actor.role, 'UPDATE_INQUIRY', 'inquiries', `Status -> ${status}`, id);
+    broadcastSupabaseCmsChange('inquiries');
     return { ok: true };
   }
 
@@ -1219,6 +1546,7 @@ export async function deleteInquiry(
     const { error } = await client.from('inquiries').delete().eq('id', id);
     if (error) return { ok: false, error: error.message };
     await recordActivityLog(actor.email, actor.role, 'DELETE_INQUIRY', 'inquiries', 'Deleted inquiry', id);
+    broadcastSupabaseCmsChange('inquiries');
     return { ok: true };
   }
 
@@ -1303,37 +1631,52 @@ export async function uploadMediaFile(
   }
 
   const client = getSupabaseClient();
+  const safeCat = category.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || 'uploads';
   const safeFileName = `${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+  const storagePath = `${safeCat}/${safeFileName}`;
 
   if (client && isSupabaseConfigured()) {
+    const bucketName = 'site-assets';
     const { error: uploadErr } = await client.storage
-      .from('media')
-      .upload(`${category}/${safeFileName}`, file, { contentType: inferredMime, upsert: false });
+      .from(bucketName)
+      .upload(storagePath, file, { contentType: inferredMime, upsert: true });
 
     if (uploadErr) {
-      return { ok: false, error: uploadErr.message };
+      return {
+        ok: false,
+        error: `Supabase Storage (${bucketName}): ${uploadErr.message}`,
+      };
     }
 
-    const { data: pubData } = client.storage.from('media').getPublicUrl(`${category}/${safeFileName}`);
+    const { data: pubData } = client.storage.from(bucketName).getPublicUrl(storagePath);
     const asset: MediaAsset = {
       id: crypto.randomUUID(),
       name: file.name,
       url: pubData.publicUrl,
-      category,
+      category: safeCat,
       mimeType: inferredMime,
       sizeBytes: file.size,
-      licenseNote: licenseNote || 'Uploaded via Admin Studio Picker',
+      licenseNote: licenseNote || 'Uploaded to Supabase Storage (site-assets)',
       createdAt: new Date().toISOString(),
     };
 
-    await client.from('media_assets').insert({
-      name: asset.name,
-      url: asset.url,
-      category: asset.category,
-      mime_type: asset.mimeType,
-      size_bytes: asset.sizeBytes,
-      license_note: asset.licenseNote,
-    });
+    const { data: insertedRow, error: insertErr } = await client
+      .from('media_assets')
+      .insert({
+        name: asset.name,
+        url: asset.url,
+        category: asset.category,
+        mime_type: asset.mimeType,
+        size_bytes: asset.sizeBytes,
+        license_note: asset.licenseNote,
+      })
+      .select('id')
+      .maybeSingle();
+
+    if (!insertErr && insertedRow?.id) {
+      asset.id = insertedRow.id;
+    }
+
     const local = readLocalStore();
     local.media = [asset, ...local.media];
     writeLocalStore(local);
@@ -1417,6 +1760,7 @@ export async function saveSeoMeta(
     }, { onConflict: 'route_path' });
     if (error) return { ok: false, error: error.message };
     await recordActivityLog(actor.email, actor.role, 'UPDATE_SEO', 'seo_meta', `Updated SEO for ${next.routePath}`, next.id);
+    broadcastSupabaseCmsChange('seo_meta');
     return { ok: true };
   }
 
@@ -1475,5 +1819,261 @@ export async function seedInitialContentToSupabase(
     const res = await saveSeoMeta(seo, actor);
     if (!res.ok) return res;
   }
+  const tErr = await saveGlobalTheme(local.themeSettings, actor);
+  if (!tErr.ok) return tErr;
   return { ok: true };
 }
+
+export async function deleteMediaAsset(
+  id: string,
+  url: string,
+  actor: { email: string; role: AdminRole }
+): Promise<{ ok: boolean; error?: string }> {
+  const client = getSupabaseClient();
+  if (client && isSupabaseConfigured()) {
+    const marker = '/storage/v1/object/public/site-assets/';
+    const idx = url.indexOf(marker);
+    if (idx !== -1) {
+      const storagePath = decodeURIComponent(url.slice(idx + marker.length));
+      if (storagePath) {
+        await client.storage.from('site-assets').remove([storagePath]);
+      }
+    }
+    if (UUID_RE.test(id)) {
+      const { error } = await client.from('media_assets').delete().eq('id', id);
+      if (error) return { ok: false, error: error.message };
+    }
+    const local = readLocalStore();
+    local.media = local.media.filter((m) => m.id !== id);
+    writeLocalStore(local);
+    notifyLiveCmsUpdate(local);
+    await recordActivityLog(actor.email, actor.role, 'DELETE_MEDIA', 'media_assets', `Deleted media asset`, id);
+    return { ok: true };
+  }
+
+  const local = readLocalStore();
+  local.media = local.media.filter((m) => m.id !== id);
+  await commitCmsMutation(local);
+  await recordActivityLog(actor.email, actor.role, 'DELETE_MEDIA', 'media_assets', `Deleted media asset`, id);
+  return { ok: true };
+}
+
+/* --- VISUAL THEME ENGINE REPOSITORY (SUPABASE + LIVE SYNC) --- */
+export async function saveGlobalTheme(
+  theme: GlobalThemeSettings,
+  actor: { email: string; role: AdminRole }
+): Promise<{ ok: boolean; error?: string }> {
+  const nextTheme: GlobalThemeSettings = {
+    id: 'default',
+    isCustomized: Boolean(theme.isCustomized),
+    colors: normalizeThemeColors(theme.colors, DEFAULT_THEME_COLORS),
+    gradients: normalizeThemeGradients(theme.gradients, DEFAULT_THEME_GRADIENTS),
+    activePresetId: theme.activePresetId ?? null,
+    updatedAt: new Date().toISOString(),
+  };
+
+  const client = getSupabaseClient();
+  if (client && isSupabaseConfigured()) {
+    const { error } = await client.from('theme_settings').upsert({
+      id: 'default',
+      is_customized: nextTheme.isCustomized,
+      colors: nextTheme.colors,
+      gradients: nextTheme.gradients,
+      active_preset_id: nextTheme.activePresetId,
+      updated_at: nextTheme.updatedAt,
+    });
+    if (error) return { ok: false, error: error.message };
+
+    const local = readLocalStore();
+    local.themeSettings = nextTheme;
+    writeLocalStore(local);
+    notifyLiveCmsUpdate(local);
+    await recordActivityLog(
+      actor.email,
+      actor.role,
+      'UPDATE_GLOBAL_THEME',
+      'theme_settings',
+      nextTheme.isCustomized ? 'Saved custom global theme & gradients' : 'Restored default original website theme',
+      'default'
+    );
+    return { ok: true };
+  }
+
+  const local = readLocalStore();
+  local.themeSettings = nextTheme;
+  await commitCmsMutation(local);
+  await recordActivityLog(
+    actor.email,
+    actor.role,
+    'UPDATE_GLOBAL_THEME',
+    'theme_settings',
+    nextTheme.isCustomized ? 'Saved custom global theme & gradients' : 'Restored default original website theme',
+    'default'
+  );
+  return { ok: true };
+}
+
+export async function resetGlobalThemeToDefault(
+  actor: { email: string; role: AdminRole }
+): Promise<{ ok: boolean; error?: string }> {
+  return saveGlobalTheme(
+    {
+      ...DEFAULT_GLOBAL_THEME,
+      isCustomized: false,
+      activePresetId: null,
+      updatedAt: new Date().toISOString(),
+    },
+    actor
+  );
+}
+
+export async function savePageThemeOverride(
+  override: Omit<PageThemeOverride, 'id' | 'updatedAt'> & { id?: string },
+  actor: { email: string; role: AdminRole }
+): Promise<{ ok: boolean; data?: PageThemeOverride; error?: string }> {
+  const routeMeta = PUBLIC_THEME_ROUTES.find((r) => r.routePath === override.routePath);
+  const next: PageThemeOverride = {
+    id: override.id || crypto.randomUUID(),
+    routePath: override.routePath,
+    labelAr: override.labelAr || routeMeta?.labelAr || override.routePath,
+    labelEn: override.labelEn || routeMeta?.labelEn || override.routePath,
+    isEnabled: Boolean(override.isEnabled),
+    colors: normalizeThemeColors(override.colors, DEFAULT_THEME_COLORS),
+    gradients: normalizeThemeGradients(override.gradients, DEFAULT_THEME_GRADIENTS),
+    updatedAt: new Date().toISOString(),
+  };
+
+  const client = getSupabaseClient();
+  if (client && isSupabaseConfigured()) {
+    const { data, error } = await client
+      .from('page_themes')
+      .upsert(
+        {
+          route_path: next.routePath,
+          label_ar: next.labelAr,
+          label_en: next.labelEn,
+          is_enabled: next.isEnabled,
+          colors: next.colors,
+          gradients: next.gradients,
+          updated_at: next.updatedAt,
+        },
+        { onConflict: 'route_path' }
+      )
+      .select('id')
+      .maybeSingle();
+
+    if (error) return { ok: false, error: error.message };
+    if (data?.id) next.id = data.id;
+
+    const local = readLocalStore();
+    const idx = local.pageThemes.findIndex((p) => p.routePath === next.routePath);
+    if (idx >= 0) local.pageThemes[idx] = next;
+    else local.pageThemes.push(next);
+    writeLocalStore(local);
+    notifyLiveCmsUpdate(local);
+    await recordActivityLog(
+      actor.email,
+      actor.role,
+      'UPSERT_PAGE_THEME',
+      'page_themes',
+      `Updated page theme for ${next.routePath} (enabled: ${next.isEnabled})`,
+      next.id
+    );
+    return { ok: true, data: next };
+  }
+
+  const local = readLocalStore();
+  const idx = local.pageThemes.findIndex((p) => p.routePath === next.routePath);
+  if (idx >= 0) local.pageThemes[idx] = next;
+  else local.pageThemes.push(next);
+  await commitCmsMutation(local);
+  await recordActivityLog(
+    actor.email,
+    actor.role,
+    'UPSERT_PAGE_THEME',
+    'page_themes',
+    `Updated page theme for ${next.routePath}`,
+    next.id
+  );
+  return { ok: true, data: next };
+}
+
+export async function saveThemePreset(
+  preset: Omit<ThemePreset, 'id' | 'createdAt'> & { id?: string },
+  actor: { email: string; role: AdminRole }
+): Promise<{ ok: boolean; preset?: ThemePreset; error?: string }> {
+  const next: ThemePreset = {
+    id: preset.id || crypto.randomUUID(),
+    nameAr: preset.nameAr.trim() || 'قالب ألوان مخصص',
+    nameEn: preset.nameEn.trim() || 'Custom Color Preset',
+    descriptionAr: (preset.descriptionAr || '').trim(),
+    descriptionEn: (preset.descriptionEn || '').trim(),
+    colors: normalizeThemeColors(preset.colors, DEFAULT_THEME_COLORS),
+    gradients: normalizeThemeGradients(preset.gradients, DEFAULT_THEME_GRADIENTS),
+    isSystem: Boolean(preset.isSystem),
+    createdAt: new Date().toISOString(),
+  };
+
+  const client = getSupabaseClient();
+  if (client && isSupabaseConfigured()) {
+    const { data, error } = await client
+      .from('theme_presets')
+      .insert({
+        name_ar: next.nameAr,
+        name_en: next.nameEn,
+        description_ar: next.descriptionAr,
+        description_en: next.descriptionEn,
+        colors: next.colors,
+        gradients: next.gradients,
+        is_system: next.isSystem,
+      })
+      .select('id, created_at')
+      .maybeSingle();
+
+    if (error) return { ok: false, error: error.message };
+    if (data?.id) next.id = data.id;
+    if (data?.created_at) next.createdAt = data.created_at;
+
+    const local = readLocalStore();
+    local.themePresets = [next, ...local.themePresets];
+    writeLocalStore(local);
+    notifyLiveCmsUpdate(local);
+    await recordActivityLog(
+      actor.email,
+      actor.role,
+      'CREATE_THEME_PRESET',
+      'theme_presets',
+      `Saved preset: ${next.nameAr}`,
+      next.id
+    );
+    return { ok: true, preset: next };
+  }
+
+  const local = readLocalStore();
+  local.themePresets = [next, ...local.themePresets];
+  await commitCmsMutation(local);
+  return { ok: true, preset: next };
+}
+
+export async function deleteThemePreset(
+  id: string,
+  actor: { email: string; role: AdminRole }
+): Promise<{ ok: boolean; error?: string }> {
+  const client = getSupabaseClient();
+  if (client && isSupabaseConfigured()) {
+    const { error } = await client.from('theme_presets').delete().eq('id', id);
+    if (error) return { ok: false, error: error.message };
+    const local = readLocalStore();
+    local.themePresets = local.themePresets.filter((p) => p.id !== id);
+    writeLocalStore(local);
+    notifyLiveCmsUpdate(local);
+    await recordActivityLog(actor.email, actor.role, 'DELETE_THEME_PRESET', 'theme_presets', 'Deleted theme preset', id);
+    return { ok: true };
+  }
+
+  const local = readLocalStore();
+  local.themePresets = local.themePresets.filter((p) => p.id !== id);
+  await commitCmsMutation(local);
+  return { ok: true };
+}
+

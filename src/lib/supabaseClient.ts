@@ -2,6 +2,10 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 const RUNTIME_CONFIG_KEY = 'at_supabase_runtime_config_v1';
 
+// Default project credentials (used as fallback when VITE_SUPABASE_* env vars are not explicitly provided)
+export const DEFAULT_SUPABASE_URL = 'https://ouaiybgwlpnjgrkbqote.supabase.co';
+export const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_Kir34B8PGLFscnLLM5pLNQ_Ojo-0wtm';
+
 export interface SupabaseRuntimeConfig {
   url: string;
   anonKey: string;
@@ -15,22 +19,30 @@ export function getSupabaseConfig(): SupabaseRuntimeConfig {
   const envKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() || '';
 
   if (envUrl && envKey) {
-    return { url: envUrl, anonKey: envKey };
+    return { url: envUrl.replace(/\/+$/, ''), anonKey: envKey };
   }
 
   try {
-    const raw = window.localStorage.getItem(RUNTIME_CONFIG_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<SupabaseRuntimeConfig>;
-      if (parsed.url && parsed.anonKey) {
-        return { url: parsed.url.trim(), anonKey: parsed.anonKey.trim() };
+    if (typeof window !== 'undefined') {
+      const raw = window.localStorage.getItem(RUNTIME_CONFIG_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<SupabaseRuntimeConfig>;
+        if (parsed.url && parsed.anonKey) {
+          return {
+            url: parsed.url.trim().replace(/\/+$/, ''),
+            anonKey: parsed.anonKey.trim(),
+          };
+        }
       }
     }
   } catch {
     // Ignore storage access errors
   }
 
-  return { url: '', anonKey: '' };
+  return {
+    url: DEFAULT_SUPABASE_URL,
+    anonKey: DEFAULT_SUPABASE_ANON_KEY,
+  };
 }
 
 export function isValidSupabaseUrl(url: string): boolean {
@@ -76,7 +88,7 @@ export function getSupabaseClient(): SupabaseClient | null {
     return null;
   }
 
-  const signature = `${url}::${anonKey.slice(0, 12)}`;
+  const signature = `${url}::${anonKey.slice(0, 16)}`;
   if (!cachedClient || cachedSignature !== signature) {
     cachedClient = createClient(url, anonKey, {
       auth: {
@@ -88,4 +100,15 @@ export function getSupabaseClient(): SupabaseClient | null {
     cachedSignature = signature;
   }
   return cachedClient;
+}
+
+export async function getSupabaseAccessToken(): Promise<string | null> {
+  const client = getSupabaseClient();
+  if (!client) return null;
+  try {
+    const { data } = await client.auth.getSession();
+    return data.session?.access_token || null;
+  } catch {
+    return null;
+  }
 }

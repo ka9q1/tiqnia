@@ -320,9 +320,12 @@ export const HomeSections: React.FC = () => {
     return isRtl ? 'الذكاء والأمن' : 'AI & Security';
   };
 
+  const vis = settings.sectionVisibility;
+
   return (
     <div ref={containerRef}>
       {/* SECTION 2: Unified About Us — Story, Vision, Mission & Core Values */}
+      {vis?.about !== false && (
       <section
         id="about"
         className="scroll-mt-20 relative overflow-hidden bg-[#F4F7FB] dark:bg-[#0D1320] py-14 sm:py-20 lg:py-28 text-[#0A1628] dark:text-[#F8FAFC] transition-colors duration-300"
@@ -433,15 +436,19 @@ export const HomeSections: React.FC = () => {
           )}
         </div>
       </section>
+      )}
 
+      {vis?.about !== false && vis?.services !== false && (
       <WaveDivider
         topColor={isDark ? '#0D1320' : '#F4F7FB'}
         bottomColor={isDark ? '#060A13' : '#081B33'}
         accentColor="#38BDF8"
         flip={!isRtl}
       />
+      )}
 
       {/* SECTION 3: Services Bento Showcase (Midnight Cobalt / Obsidian Velvet) */}
+      {vis?.services !== false && (
       <section
         id="services"
         className="scroll-mt-20 relative overflow-hidden bg-[#081B33] dark:bg-[#060A13] py-14 sm:py-20 lg:py-28 text-[#F8FAFC]"
@@ -568,8 +575,10 @@ export const HomeSections: React.FC = () => {
           </div>
         </div>
       </section>
+      )}
 
       {/* SECTION 4: Why Choose Us (Crisp Paper / Elevated Charcoal-Slate — Clean Resting Section) */}
+      {vis?.whyUs !== false && (
       <section
         id="why-us"
         className="scroll-mt-20 relative overflow-hidden border-t border-white/[0.06] bg-white dark:bg-[#0F1624] py-14 sm:py-20 lg:py-28 text-[#0A1628] dark:text-[#F8FAFC] transition-colors duration-300"
@@ -706,8 +715,10 @@ export const HomeSections: React.FC = () => {
           </div>
         </div>
       </section>
+      )}
 
       {/* SECTION 5: Engineering Approach (Abyssal Carbon + Subtle Masked Neural Waves) */}
+      {vis?.approach !== false && (
       <section className="relative overflow-hidden border-t border-[#DFE7F1] dark:border-white/[0.06] bg-[#040E1A] dark:bg-[#050912] py-14 sm:py-20 lg:py-28 text-[#F8FAFC]">
         <div
           aria-hidden="true"
@@ -745,9 +756,10 @@ export const HomeSections: React.FC = () => {
           </div>
         </div>
       </section>
+      )}
 
       {/* SECTION 6: Featured Portfolio Projects (Cool Alabaster / Refined Graphite-Slate — Unobstructed Gallery) */}
-      {publishedProjects.length > 0 && (
+      {vis?.projects !== false && publishedProjects.length > 0 && (
         <section
           id="projects"
           className="scroll-mt-20 relative overflow-hidden border-t border-white/[0.06] bg-[#F4F7FB] dark:bg-[#0E1523] py-14 sm:py-20 lg:py-28 text-[#0A1628] dark:text-[#F8FAFC] transition-colors duration-300"
@@ -885,6 +897,7 @@ export const HomeSections: React.FC = () => {
       />
 
       {/* SECTION 7: Clear Digital Platform & Connected Systems Showcase (Obsidian Ink) */}
+      {vis?.systems !== false && (
       <section className="relative overflow-hidden border-t border-[#DFE7F1] dark:border-white/[0.06] bg-[#081B33] dark:bg-[#060B15] py-14 sm:py-20 lg:py-28 text-[#F8FAFC]">
         <div
           aria-hidden="true"
@@ -964,8 +977,10 @@ export const HomeSections: React.FC = () => {
           </div>
         </div>
       </section>
+      )}
 
       {/* SECTION 8: FAQ Accordion (Crisp Paper / Refined Graphite-Slate — Calm Reading Surface) */}
+      {vis?.faq !== false && (
       <section className="relative overflow-hidden border-t border-white/[0.06] bg-white dark:bg-[#0E1523] py-14 sm:py-20 lg:py-24 text-[#0A1628] dark:text-[#F8FAFC] transition-colors duration-300">
         <div
           aria-hidden="true"
@@ -1012,15 +1027,19 @@ export const HomeSections: React.FC = () => {
           </div>
         </div>
       </section>
+      )}
 
+      {vis?.faq !== false && vis?.startProject !== false && (
       <WaveDivider
         topColor={isDark ? '#0E1523' : '#FFFFFF'}
         bottomColor={isDark ? '#050911' : '#040E1A'}
         accentColor="#38BDF8"
         flip={!isRtl}
       />
+      )}
 
       {/* SECTION 9: Unified Finale — Invest in Your Digital Presence + Mandatory WhatsApp Project Starter */}
+      {vis?.startProject !== false && (
       <section
         id="start-project"
         className="scroll-mt-24 relative overflow-hidden bg-[#040E1A] dark:bg-[#050911] py-14 sm:py-20 lg:py-28 text-white"
@@ -1370,6 +1389,7 @@ export const HomeSections: React.FC = () => {
           </div>
         </div>
       </section>
+      )}
     </div>
   );
 };

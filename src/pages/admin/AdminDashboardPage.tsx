@@ -17,6 +17,7 @@ import {
   Menu,
   Monitor,
   Moon,
+  Palette,
   SearchCode,
   Settings,
   Sun,
@@ -31,8 +32,9 @@ import {
   saveSiteSettings,
 } from '../../lib/cmsRepository';
 import { getSupabaseClient, isSupabaseConfigured } from '../../lib/supabaseClient';
-import type { ActivityLogItem, AdminProfile, InquiryItem, ThemeMode } from '../../types/cms';
+import type { ActivityLogItem, AdminProfile, AdminRole, InquiryItem, ThemeMode } from '../../types/cms';
 import { AdminAnalyticsPanel } from '../../components/admin/AdminAnalyticsPanel';
+import { AdminThemeStudio } from '../../components/admin/AdminThemeStudio';
 import { AdminLoginPage, type ActiveAdminSession } from './AdminLoginPage';
 import {
   ActivityLogsModule,
@@ -50,6 +52,7 @@ import {
 type AdminTab =
   | 'overview'
   | 'analytics'
+  | 'theme'
   | 'content'
   | 'services'
   | 'projects'
@@ -118,37 +121,80 @@ export const AdminDashboardPage: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [sidebarOpen]);
 
-  // Restore active Supabase session if present
+  // Restore & enforce active Supabase Auth session (with live auth state listener)
   useEffect(() => {
     let active = true;
-    const restore = async () => {
-      const client = getSupabaseClient();
-      if (!client || !isSupabaseConfigured()) {
-        if (active) setCheckingSession(false);
-        return;
-      }
-      const { data } = await client.auth.getUser();
-      if (data.user) {
-        const { data: profile } = await client
+    const client = getSupabaseClient();
+    if (!client || !isSupabaseConfigured()) {
+      setCheckingSession(false);
+      return;
+    }
+
+    const resolveSessionFromUser = async (user: {
+      id: string;
+      email?: string;
+      user_metadata?: Record<string, unknown>;
+    }) => {
+      let fullName =
+        (typeof user.user_metadata?.full_name === 'string' && user.user_metadata.full_name) ||
+        user.email?.split('@')[0] ||
+        'Administrator';
+      let role: AdminRole = 'Owner';
+
+      try {
+        const { data: profile, error: profErr } = await client
           .from('admin_profiles')
           .select('id, email, full_name, role, is_active')
-          .eq('id', data.user.id)
+          .eq('id', user.id)
           .maybeSingle();
-        if (profile && profile.is_active && active) {
-          setSession({
-            id: profile.id,
-            email: profile.email,
-            fullName: profile.full_name,
-            role: profile.role,
-            mode: 'supabase',
-          });
+        if (!profErr && profile) {
+          if (!profile.is_active) {
+            await client.auth.signOut();
+            if (active) setSession(null);
+            return;
+          }
+          fullName = profile.full_name || fullName;
+          role = (profile.role as AdminRole) || 'Admin';
         }
+      } catch {
+        // Proceed with verified Supabase user
+      }
+
+      if (active) {
+        setSession({
+          id: user.id,
+          email: user.email || '',
+          fullName,
+          role,
+          mode: 'supabase',
+        });
+      }
+    };
+
+    const restore = async () => {
+      const { data } = await client.auth.getUser();
+      if (data.user) {
+        await resolveSessionFromUser(data.user);
+      } else if (active) {
+        setSession(null);
       }
       if (active) setCheckingSession(false);
     };
+
     void restore();
+
+    const { data: authSub } = client.auth.onAuthStateChange((_event, nextAuthSession) => {
+      if (!active) return;
+      if (!nextAuthSession?.user) {
+        setSession(null);
+      } else {
+        void resolveSessionFromUser(nextAuthSession.user);
+      }
+    });
+
     return () => {
       active = false;
+      authSub.subscription.unsubscribe();
     };
   }, []);
 
@@ -194,10 +240,22 @@ export const AdminDashboardPage: React.FC = () => {
       // EventSource unavailable
     }
 
+    const sbClient = isSupabaseConfigured() ? getSupabaseClient() : null;
+    const adminChannel = sbClient
+      ? sbClient
+          .channel('at_admin_realtime_v1', { config: { broadcast: { self: false } } })
+          .on('broadcast', { event: 'cms_changed' }, onCmsUpdate)
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'inquiries' }, onCmsUpdate)
+          .subscribe()
+      : null;
+
     return () => {
       window.removeEventListener(CMS_LIVE_EVENT, onCmsUpdate);
       channel?.close();
       es?.close();
+      if (sbClient && adminChannel) {
+        void sbClient.removeChannel(adminChannel);
+      }
     };
   }, [session, refreshPrivate]);
 
@@ -210,7 +268,7 @@ export const AdminDashboardPage: React.FC = () => {
   };
 
   const handleCopyPortalLink = async () => {
-    const portalUrl = `${window.location.origin}/admin`;
+    const portalUrl = `${window.location.origin}/admintiqnia`;
     try {
       await navigator.clipboard.writeText(portalUrl);
       setCopiedPortalUrl(true);
@@ -284,6 +342,7 @@ export const AdminDashboardPage: React.FC = () => {
   const navLinks: { id: AdminTab; ar: string; en: string; icon: React.ReactNode }[] = [
     { id: 'overview', ar: 'النظرة العامة', en: 'Overview', icon: <LayoutDashboard className="h-4 w-4" /> },
     { id: 'analytics', ar: 'التحليلات الفورية', en: 'Analytics', icon: <BarChart3 className="h-4 w-4" /> },
+    { id: 'theme', ar: 'المظهر والألوان', en: 'Theme & Colors', icon: <Palette className="h-4 w-4" /> },
     { id: 'content', ar: 'إدارة المحتوى', en: 'Content', icon: <FileText className="h-4 w-4" /> },
     { id: 'services', ar: 'الخدمات', en: 'Services', icon: <Briefcase className="h-4 w-4" /> },
     { id: 'projects', ar: 'المشاريع', en: 'Projects', icon: <FolderKanban className="h-4 w-4" /> },
@@ -425,7 +484,7 @@ export const AdminDashboardPage: React.FC = () => {
               ) : (
                 <Copy className="h-3.5 w-3.5" />
               )}
-              <span>/admin</span>
+              <span>/admintiqnia</span>
             </button>
 
             <button
@@ -465,23 +524,21 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
         </header>
 
-        {/* Live Server Sync Status Notice */}
-        {session.mode === 'preview' && (
-          <div className="border-b border-[#BAE6FD] dark:border-[#1D72E8]/30 bg-[#F0F9FF] dark:bg-[#0E1E36] px-4 sm:px-8 py-2.5 text-xs text-[#0C4A6E] dark:text-[#BAE6FD] flex flex-wrap items-center justify-between gap-2">
-            <span>
-              {lang === 'ar'
-                ? 'بوابة إدارة مستقلة (/admin) · المزامنة الفورية مفعّلة مع الموقع العام بدون إعادة تحميل.'
-                : 'Standalone Admin Portal (/admin) · Live sync active with the public site.'}
-            </span>
-            <button
-              type="button"
-              onClick={() => setActiveTab('settings')}
-              className="font-bold underline hover:text-[#0369A1] dark:hover:text-white cursor-pointer"
-            >
-              {lang === 'ar' ? 'إعدادات الموقع والربط' : 'Site & DB Settings'}
-            </button>
-          </div>
-        )}
+        {/* Live Supabase Auth Connected Strip */}
+        <div className="border-b border-emerald-200 dark:border-emerald-500/20 bg-emerald-50/70 dark:bg-emerald-500/10 px-4 sm:px-8 py-2 text-xs text-emerald-900 dark:text-emerald-200 flex flex-wrap items-center justify-between gap-2">
+          <span>
+            {lang === 'ar'
+              ? `متصل بقاعدة بيانات Supabase الحقيقية · مسجّل بحساب: ${session.email}`
+              : `Connected to live Supabase database · Signed in as: ${session.email}`}
+          </span>
+          <button
+            type="button"
+            onClick={() => setActiveTab('theme')}
+            className="font-bold underline hover:opacity-80 cursor-pointer"
+          >
+            {lang === 'ar' ? 'فتح استوديو الألوان والذكاء الاصطناعي' : 'Open Visual Theme & AI Studio'}
+          </button>
+        </div>
 
         {/* Toast Notification */}
         {toast && (
@@ -725,6 +782,10 @@ export const AdminDashboardPage: React.FC = () => {
               inquiries={inquiries}
               onOpenInquiries={() => setActiveTab('inquiries')}
             />
+          )}
+
+          {activeTab === 'theme' && (
+            <AdminThemeStudio actor={session} notify={notify} refreshPrivate={refreshPrivate} />
           )}
 
           {activeTab === 'content' && (

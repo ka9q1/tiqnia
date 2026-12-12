@@ -6,6 +6,27 @@ export type AdminRole = 'Owner' | 'Admin' | 'Editor';
 
 export type InquiryStatus = 'new' | 'in_review' | 'resolved' | 'archived';
 
+export interface SocialLinks {
+  facebook?: string;
+  instagram?: string;
+  x?: string;
+  linkedin?: string;
+  youtube?: string;
+  whatsapp?: string;
+}
+
+export interface SectionVisibility {
+  hero: boolean;
+  about: boolean;
+  services: boolean;
+  whyUs: boolean;
+  approach: boolean;
+  projects: boolean;
+  systems: boolean;
+  faq: boolean;
+  startProject: boolean;
+}
+
 export interface SiteSettings {
   id: string;
   companyNameAr: string;
@@ -18,6 +39,9 @@ export interface SiteSettings {
   locationEn: string;
   facebookUrl: string;
   logoUrl: string;
+  faviconUrl?: string;
+  socialLinks?: SocialLinks;
+  sectionVisibility?: SectionVisibility;
   defaultLang: Language;
   themeMode: ThemeMode;
   showThemeToggle?: boolean;
@@ -294,4 +318,89 @@ export interface AnalyticsSummary {
   recentEvents: AnalyticsEvent[];
   totalStoredEvents: number;
 }
+
+/* --- VISUAL THEME ENGINE & GRADIENT STUDIO TYPES --- */
+export type GradientType = 'linear' | 'radial';
+
+export interface GradientStop {
+  id: string;
+  color: string;
+  position: number; // 0 - 100
+}
+
+export interface GradientConfig {
+  enabled: boolean;
+  type: GradientType;
+  angle: number; // 0 - 360
+  stops: GradientStop[];
+}
+
+export type GradientTargetKey = 'background' | 'hero' | 'button' | 'text';
+
+export interface ThemeColors {
+  primary: string;
+  secondary: string;
+  accent: string;
+  background: string;
+  surface: string;
+  textPrimary: string;
+  textSecondary: string;
+  border: string;
+  buttonBg: string;
+  buttonText: string;
+  headerBg: string;
+  headerText: string;
+  footerBg: string;
+  footerText: string;
+}
+
+export interface ThemeGradients {
+  background: GradientConfig;
+  hero: GradientConfig;
+  button: GradientConfig;
+  text: GradientConfig;
+}
+
+export interface GlobalThemeSettings {
+  id: string;
+  isCustomized: boolean;
+  colors: ThemeColors;
+  gradients: ThemeGradients;
+  activePresetId?: string | null;
+  updatedAt: string;
+}
+
+export interface PageThemeOverride {
+  id: string;
+  routePath: string;
+  labelAr: string;
+  labelEn: string;
+  isEnabled: boolean;
+  colors: ThemeColors;
+  gradients: ThemeGradients;
+  updatedAt: string;
+}
+
+export interface ThemePreset {
+  id: string;
+  nameAr: string;
+  nameEn: string;
+  descriptionAr: string;
+  descriptionEn: string;
+  colors: ThemeColors;
+  gradients: ThemeGradients;
+  isSystem?: boolean;
+  createdAt: string;
+}
+
+export interface AiThemeProposal {
+  nameAr: string;
+  nameEn: string;
+  mood: string;
+  descriptionAr: string;
+  descriptionEn: string;
+  colors: ThemeColors;
+  gradients: ThemeGradients;
+}
+
 

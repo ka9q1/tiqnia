@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
   Camera,
   Check,
   Copy,
   Database,
   Download,
+  Eye,
   Loader2,
   Monitor,
   Moon,
@@ -19,6 +22,7 @@ import { ImageSlotField } from '../../components/admin/ImageSlotField';
 import {
   deleteFaq,
   deleteInquiry,
+  deleteMediaAsset,
   deleteProject,
   deleteService,
   insertProjectDraftTemplates,
@@ -172,6 +176,40 @@ export const ContentModule: React.FC<ModuleSharedProps> = ({ actor, notify }) =>
               className="w-full rounded-lg border border-[#E2E8F0] dark:border-white/[0.12] bg-white dark:bg-[#0B1220] text-[#0F172A] dark:text-[#F8FAFC] px-3 py-2 text-sm focus:outline-none focus:border-[#2D8CFF]"
             />
           </label>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 pt-2 border-t border-[#E2E8F0] dark:border-white/[0.08]">
+            <label className="block space-y-1 text-xs">
+              <span className="text-[#475569] dark:text-[#CBD5E1]">الزر الرئيسي (AR)</span>
+              <input
+                value={draft.heroPrimaryCtaAr}
+                onChange={(e) => updateField('heroPrimaryCtaAr', e.target.value)}
+                className="w-full rounded-lg border border-[#E2E8F0] dark:border-white/[0.12] bg-white dark:bg-[#0B1220] text-[#0F172A] dark:text-[#F8FAFC] px-3 py-2 text-xs"
+              />
+            </label>
+            <label className="block space-y-1 text-xs">
+              <span className="text-[#475569] dark:text-[#CBD5E1]">Primary CTA (EN)</span>
+              <input
+                value={draft.heroPrimaryCtaEn}
+                onChange={(e) => updateField('heroPrimaryCtaEn', e.target.value)}
+                className="w-full rounded-lg border border-[#E2E8F0] dark:border-white/[0.12] bg-white dark:bg-[#0B1220] text-[#0F172A] dark:text-[#F8FAFC] px-3 py-2 text-xs"
+              />
+            </label>
+            <label className="block space-y-1 text-xs">
+              <span className="text-[#475569] dark:text-[#CBD5E1]">الزر الثانوي (AR)</span>
+              <input
+                value={draft.heroSecondaryCtaAr}
+                onChange={(e) => updateField('heroSecondaryCtaAr', e.target.value)}
+                className="w-full rounded-lg border border-[#E2E8F0] dark:border-white/[0.12] bg-white dark:bg-[#0B1220] text-[#0F172A] dark:text-[#F8FAFC] px-3 py-2 text-xs"
+              />
+            </label>
+            <label className="block space-y-1 text-xs">
+              <span className="text-[#475569] dark:text-[#CBD5E1]">Secondary CTA (EN)</span>
+              <input
+                value={draft.heroSecondaryCtaEn}
+                onChange={(e) => updateField('heroSecondaryCtaEn', e.target.value)}
+                className="w-full rounded-lg border border-[#E2E8F0] dark:border-white/[0.12] bg-white dark:bg-[#0B1220] text-[#0F172A] dark:text-[#F8FAFC] px-3 py-2 text-xs"
+              />
+            </label>
+          </div>
         </div>
 
         <div className="rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#0E1523] p-6 space-y-4">
@@ -317,6 +355,174 @@ export const ContentModule: React.FC<ModuleSharedProps> = ({ actor, notify }) =>
             actor={actor}
             notify={notify}
           />
+        </div>
+      </div>
+
+      {/* Why Us, Methodology Steps & CTA Section (with Reordering) */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#0E1523] p-6 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-[#0F172A] dark:text-[#F8FAFC]">
+              {lang === 'ar' ? 'عناصر قسم "لماذا تقنية متقدمة" (مع إعادة الترتيب)' : 'Why Choose Us Items (Reorderable)'}
+            </h3>
+          </div>
+          <div className="space-y-3">
+            {draft.whyUsItems.map((item, idx) => (
+              <div
+                key={item.id}
+                className="rounded-lg border border-[#E2E8F0] dark:border-white/[0.08] bg-[#F8FAFC] dark:bg-[#111A2B] p-3 space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono-tabular text-xs font-bold text-[#1D72E8]">
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      onClick={() => {
+                        const list = [...draft.whyUsItems];
+                        [list[idx - 1], list[idx]] = [list[idx], list[idx - 1]];
+                        updateField(
+                          'whyUsItems',
+                          list.map((it, i) => ({ ...it, number: String(i + 1).padStart(2, '0') }))
+                        );
+                      }}
+                      className="rounded p-1 hover:bg-slate-200 dark:hover:bg-white/10 disabled:opacity-30 cursor-pointer"
+                      aria-label="Move up"
+                    >
+                      <ArrowUp className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === draft.whyUsItems.length - 1}
+                      onClick={() => {
+                        const list = [...draft.whyUsItems];
+                        [list[idx], list[idx + 1]] = [list[idx + 1], list[idx]];
+                        updateField(
+                          'whyUsItems',
+                          list.map((it, i) => ({ ...it, number: String(i + 1).padStart(2, '0') }))
+                        );
+                      }}
+                      className="rounded p-1 hover:bg-slate-200 dark:hover:bg-white/10 disabled:opacity-30 cursor-pointer"
+                      aria-label="Move down"
+                    >
+                      <ArrowDown className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+                <input
+                  value={item.titleAr}
+                  onChange={(e) => {
+                    const next = draft.whyUsItems.map((w, i) => (i === idx ? { ...w, titleAr: e.target.value } : w));
+                    updateField('whyUsItems', next);
+                  }}
+                  placeholder="العنوان (AR)"
+                  className="w-full rounded-md border border-[#E2E8F0] dark:border-white/[0.1] bg-white dark:bg-[#0B1220] px-2.5 py-1.5 text-xs text-[#0F172A] dark:text-[#F8FAFC]"
+                />
+                <textarea
+                  rows={2}
+                  value={item.descAr}
+                  onChange={(e) => {
+                    const next = draft.whyUsItems.map((w, i) => (i === idx ? { ...w, descAr: e.target.value } : w));
+                    updateField('whyUsItems', next);
+                  }}
+                  placeholder="الوصف (AR)"
+                  className="w-full rounded-md border border-[#E2E8F0] dark:border-white/[0.1] bg-white dark:bg-[#0B1220] px-2.5 py-1.5 text-xs text-[#0F172A] dark:text-[#F8FAFC]"
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#0E1523] p-6 space-y-4">
+          <h3 className="text-sm font-bold text-[#0F172A] dark:text-[#F8FAFC]">
+            {lang === 'ar' ? 'مراحل التنفيذ وقسم الدعوة للعمل (CTA)' : 'Approach Steps & CTA Section'}
+          </h3>
+          <div className="space-y-3">
+            {draft.approachSteps.map((st, idx) => (
+              <div
+                key={st.id}
+                className="rounded-lg border border-[#E2E8F0] dark:border-white/[0.08] bg-[#F8FAFC] dark:bg-[#111A2B] p-3 space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono-tabular text-xs font-bold text-[#1D72E8]">
+                    {lang === 'ar' ? `المرحلة ${String(idx + 1).padStart(2, '0')}` : `Step ${String(idx + 1).padStart(2, '0')}`}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      onClick={() => {
+                        const list = [...draft.approachSteps];
+                        [list[idx - 1], list[idx]] = [list[idx], list[idx - 1]];
+                        updateField(
+                          'approachSteps',
+                          list.map((it, i) => ({ ...it, step: String(i + 1).padStart(2, '0') }))
+                        );
+                      }}
+                      className="rounded p-1 hover:bg-slate-200 dark:hover:bg-white/10 disabled:opacity-30 cursor-pointer"
+                      aria-label="Move up"
+                    >
+                      <ArrowUp className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === draft.approachSteps.length - 1}
+                      onClick={() => {
+                        const list = [...draft.approachSteps];
+                        [list[idx], list[idx + 1]] = [list[idx + 1], list[idx]];
+                        updateField(
+                          'approachSteps',
+                          list.map((it, i) => ({ ...it, step: String(i + 1).padStart(2, '0') }))
+                        );
+                      }}
+                      className="rounded p-1 hover:bg-slate-200 dark:hover:bg-white/10 disabled:opacity-30 cursor-pointer"
+                      aria-label="Move down"
+                    >
+                      <ArrowDown className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+                <input
+                  value={st.titleAr}
+                  onChange={(e) => {
+                    const next = draft.approachSteps.map((s, i) => (i === idx ? { ...s, titleAr: e.target.value } : s));
+                    updateField('approachSteps', next);
+                  }}
+                  className="w-full rounded-md border border-[#E2E8F0] dark:border-white/[0.1] bg-white dark:bg-[#0B1220] px-2.5 py-1.5 text-xs text-[#0F172A] dark:text-[#F8FAFC]"
+                />
+                <textarea
+                  rows={2}
+                  value={st.descAr}
+                  onChange={(e) => {
+                    const next = draft.approachSteps.map((s, i) => (i === idx ? { ...s, descAr: e.target.value } : s));
+                    updateField('approachSteps', next);
+                  }}
+                  className="w-full rounded-md border border-[#E2E8F0] dark:border-white/[0.1] bg-white dark:bg-[#0B1220] px-2.5 py-1.5 text-xs text-[#0F172A] dark:text-[#F8FAFC]"
+                />
+              </div>
+            ))}
+          </div>
+
+          <div className="border-t border-[#E2E8F0] dark:border-white/[0.08] pt-4 space-y-2.5">
+            <p className="text-xs font-bold text-[#0F172A] dark:text-[#F8FAFC]">
+              {lang === 'ar' ? 'نصوص قسم ابدأ مشروعك (CTA)' : 'Final CTA Copy'}
+            </p>
+            <input
+              value={draft.ctaTitleAr}
+              onChange={(e) => updateField('ctaTitleAr', e.target.value)}
+              placeholder="عنوان CTA (AR)"
+              className="w-full rounded-lg border border-[#E2E8F0] dark:border-white/[0.12] bg-white dark:bg-[#0B1220] px-3 py-2 text-xs text-[#0F172A] dark:text-[#F8FAFC]"
+            />
+            <textarea
+              rows={2}
+              value={draft.ctaSubtitleAr}
+              onChange={(e) => updateField('ctaSubtitleAr', e.target.value)}
+              placeholder="وصف CTA (AR)"
+              className="w-full rounded-lg border border-[#E2E8F0] dark:border-white/[0.12] bg-white dark:bg-[#0B1220] px-3 py-2 text-xs text-[#0F172A] dark:text-[#F8FAFC]"
+            />
+          </div>
         </div>
       </div>
     </form>
@@ -1426,14 +1632,29 @@ export const MediaModule: React.FC<ModuleSharedProps> = ({ actor, notify }) => {
             <div className="p-4 space-y-2">
               <p className="text-xs font-bold text-[#0F172A] dark:text-[#F8FAFC] truncate">{m.name}</p>
               <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate">{m.licenseNote}</p>
-              <button
-                type="button"
-                onClick={() => copyUrl(m.id, m.url)}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2D8CFF] hover:underline"
-              >
-                {copiedId === m.id ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                <span>{copiedId === m.id ? (lang === 'ar' ? 'تم النسخ' : 'Copied') : (lang === 'ar' ? 'نسخ المسار' : 'Copy URL')}</span>
-              </button>
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => copyUrl(m.id, m.url)}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2D8CFF] hover:underline cursor-pointer"
+                >
+                  {copiedId === m.id ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  <span>{copiedId === m.id ? (lang === 'ar' ? 'تم النسخ' : 'Copied') : (lang === 'ar' ? 'نسخ المسار' : 'Copy URL')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await deleteMediaAsset(m.id, m.url, actor);
+                    if (!res.ok) return notify(res.error || 'Delete failed', true);
+                    await refreshCms();
+                    notify(lang === 'ar' ? 'تم حذف الملف من مكتبة الوسائط.' : 'Media asset deleted.');
+                  }}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-rose-500 hover:underline cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>{lang === 'ar' ? 'حذف' : 'Delete'}</span>
+                </button>
+              </div>
             </div>
           </div>
         ))}
@@ -1976,17 +2197,57 @@ export const SettingsModule: React.FC<ModuleSharedProps> = ({ actor, notify }) =
               className="w-full rounded-lg border border-[#E2E8F0] dark:border-white/[0.12] bg-white dark:bg-[#0B1220] text-[#0F172A] dark:text-[#F8FAFC] px-3 py-2 text-sm focus:outline-none focus:border-[#2D8CFF]"
             />
           </label>
-          <label className="block space-y-1 text-xs sm:col-span-2">
+          <label className="block space-y-1 text-xs">
             <span className="text-[#475569] dark:text-[#CBD5E1]">Facebook URL</span>
             <input
+              dir="ltr"
               value={draft.facebookUrl}
-              onChange={(e) => updateSetting('facebookUrl', e.target.value)}
+              onChange={(e) => {
+                updateSetting('facebookUrl', e.target.value);
+                updateSetting('socialLinks', { ...(draft.socialLinks || {}), facebook: e.target.value });
+              }}
               className="w-full rounded-lg border border-[#E2E8F0] dark:border-white/[0.12] bg-white dark:bg-[#0B1220] text-[#0F172A] dark:text-[#F8FAFC] px-3 py-2 text-xs font-mono-tabular focus:outline-none focus:border-[#2D8CFF]"
             />
           </label>
-          <div className="sm:col-span-2">
+          <label className="block space-y-1 text-xs">
+            <span className="text-[#475569] dark:text-[#CBD5E1]">Instagram URL</span>
+            <input
+              dir="ltr"
+              value={draft.socialLinks?.instagram || ''}
+              onChange={(e) =>
+                updateSetting('socialLinks', { ...(draft.socialLinks || {}), instagram: e.target.value })
+              }
+              placeholder="https://instagram.com/..."
+              className="w-full rounded-lg border border-[#E2E8F0] dark:border-white/[0.12] bg-white dark:bg-[#0B1220] text-[#0F172A] dark:text-[#F8FAFC] px-3 py-2 text-xs font-mono-tabular focus:outline-none focus:border-[#2D8CFF]"
+            />
+          </label>
+          <label className="block space-y-1 text-xs">
+            <span className="text-[#475569] dark:text-[#CBD5E1]">X / Twitter URL</span>
+            <input
+              dir="ltr"
+              value={draft.socialLinks?.x || ''}
+              onChange={(e) =>
+                updateSetting('socialLinks', { ...(draft.socialLinks || {}), x: e.target.value })
+              }
+              placeholder="https://x.com/..."
+              className="w-full rounded-lg border border-[#E2E8F0] dark:border-white/[0.12] bg-white dark:bg-[#0B1220] text-[#0F172A] dark:text-[#F8FAFC] px-3 py-2 text-xs font-mono-tabular focus:outline-none focus:border-[#2D8CFF]"
+            />
+          </label>
+          <label className="block space-y-1 text-xs">
+            <span className="text-[#475569] dark:text-[#CBD5E1]">LinkedIn URL</span>
+            <input
+              dir="ltr"
+              value={draft.socialLinks?.linkedin || ''}
+              onChange={(e) =>
+                updateSetting('socialLinks', { ...(draft.socialLinks || {}), linkedin: e.target.value })
+              }
+              placeholder="https://linkedin.com/company/..."
+              className="w-full rounded-lg border border-[#E2E8F0] dark:border-white/[0.12] bg-white dark:bg-[#0B1220] text-[#0F172A] dark:text-[#F8FAFC] px-3 py-2 text-xs font-mono-tabular focus:outline-none focus:border-[#2D8CFF]"
+            />
+          </label>
+          <div>
             <ImageSlotField
-              labelAr="شعار الشركة الرسمي"
+              labelAr="شعار الشركة الرسمي (Logo)"
               labelEn="Company Brand Logo"
               value={draft.logoUrl}
               onChange={(url) => updateSetting('logoUrl', url)}
@@ -1995,6 +2256,83 @@ export const SettingsModule: React.FC<ModuleSharedProps> = ({ actor, notify }) =
               actor={actor}
               notify={notify}
             />
+          </div>
+          <div>
+            <ImageSlotField
+              labelAr="أيقونة المتصفح (Favicon)"
+              labelEn="Browser Favicon"
+              value={draft.faviconUrl || draft.logoUrl}
+              onChange={(url) => updateSetting('faviconUrl', url)}
+              onInstantSave={async (url) => {
+                const nextDraft: SiteSettings = { ...draft, faviconUrl: url };
+                setDraft(nextDraft);
+                const res = await saveSiteSettings(nextDraft, actor);
+                if (!res.ok) notify(res.error || 'Error saving favicon', true);
+                else setDirty(false);
+              }}
+              category="branding"
+              actor={actor}
+              notify={notify}
+            />
+          </div>
+        </div>
+
+        {/* Section Visibility Toggles */}
+        <div className="border-t border-[#E2E8F0] dark:border-white/[0.08] pt-5 space-y-3">
+          <div className="flex items-center gap-2">
+            <Eye className="h-4 w-4 text-[#1D72E8] dark:text-[#38BDF8]" />
+            <h3 className="text-sm font-bold text-[#0F172A] dark:text-[#F8FAFC]">
+              {lang === 'ar' ? 'إظهار وإخفاء أقسام الصفحة الرئيسية' : 'Homepage Section Visibility'}
+            </h3>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {(
+              [
+                { key: 'hero', ar: 'قسم الهيرو الرئيسي', en: 'Hero Section' },
+                { key: 'about', ar: 'قسم من نحن والرؤية', en: 'About & Vision' },
+                { key: 'services', ar: 'قسم الخدمات', en: 'Services Showcase' },
+                { key: 'whyUs', ar: 'قسم لماذا نحن والمقارنة', en: 'Why Choose Us' },
+                { key: 'approach', ar: 'قسم منهجية التنفيذ', en: 'Engineering Approach' },
+                { key: 'projects', ar: 'قسم معرض المشاريع', en: 'Portfolio Projects' },
+                { key: 'systems', ar: 'قسم المنصات والأنظمة', en: 'Connected Systems' },
+                { key: 'faq', ar: 'قسم الأسئلة الشائعة', en: 'FAQ Accordion' },
+                { key: 'startProject', ar: 'قسم ابدأ مشروعك (واتساب)', en: 'Start Project CTA' },
+              ] as const
+            ).map((sec) => {
+              const currentVis = draft.sectionVisibility || {
+                hero: true,
+                about: true,
+                services: true,
+                whyUs: true,
+                approach: true,
+                projects: true,
+                systems: true,
+                faq: true,
+                startProject: true,
+              };
+              const isVisible = currentVis[sec.key] !== false;
+              return (
+                <label
+                  key={sec.key}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-[#F8FAFC] dark:bg-[#111A2B] px-3.5 py-2.5 text-xs cursor-pointer"
+                >
+                  <span className="font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                    {lang === 'ar' ? sec.ar : sec.en}
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={isVisible}
+                    onChange={(e) => {
+                      updateSetting('sectionVisibility', {
+                        ...currentVis,
+                        [sec.key]: e.target.checked,
+                      });
+                    }}
+                    className="h-4 w-4 accent-[#1D72E8]"
+                  />
+                </label>
+              );
+            })}
           </div>
         </div>
       </form>

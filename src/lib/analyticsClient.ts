@@ -63,7 +63,14 @@ export async function trackAnalyticsEvent(params: {
 }): Promise<void> {
   if (typeof window === 'undefined') return;
   const resolvedPath = params.path || window.location.pathname || '/';
-  if (resolvedPath === '/admin' || resolvedPath.startsWith('/admin/')) return;
+  if (
+    resolvedPath === '/admin' ||
+    resolvedPath.startsWith('/admin/') ||
+    resolvedPath === '/admintiqnia' ||
+    resolvedPath.startsWith('/admintiqnia/')
+  ) {
+    return;
+  }
 
   const payload = {
     type: params.type,
@@ -94,7 +101,14 @@ export async function sendAnalyticsHeartbeat(params: {
 }): Promise<void> {
   if (typeof window === 'undefined') return;
   const resolvedPath = params.path || window.location.pathname || '/';
-  if (resolvedPath === '/admin' || resolvedPath.startsWith('/admin/')) return;
+  if (
+    resolvedPath === '/admin' ||
+    resolvedPath.startsWith('/admin/') ||
+    resolvedPath === '/admintiqnia' ||
+    resolvedPath.startsWith('/admintiqnia/')
+  ) {
+    return;
+  }
 
   try {
     await fetch('/api/analytics/heartbeat', {

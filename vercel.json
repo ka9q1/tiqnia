@@ -1,5 +1,25 @@
 {
+  "redirects": [
+    {
+      "source": "/admin",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/admin/:path*",
+      "destination": "/",
+      "permanent": false
+    }
+  ],
   "rewrites": [
+    {
+      "source": "/admintiqnia",
+      "destination": "/admin.html"
+    },
+    {
+      "source": "/admintiqnia/(.*)",
+      "destination": "/admin.html"
+    },
     {
       "source": "/(.*)",
       "destination": "/index.html"
