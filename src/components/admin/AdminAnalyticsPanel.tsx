@@ -35,8 +35,10 @@ import {
 import { useApp } from '../../context/AppContext';
 import {
   ANALYTICS_BROADCAST_CHANNEL,
+  ANALYTICS_REALTIME_CHANNEL,
   fetchAnalyticsSummary,
 } from '../../lib/analyticsClient';
+import { getSupabaseClient, isSupabaseConfigured } from '../../lib/supabaseClient';
 import type {
   AnalyticsEvent,
   AnalyticsEventType,
@@ -231,6 +233,9 @@ export const AdminAnalyticsPanel: React.FC<AdminAnalyticsPanelProps> = ({
       if (res.ok && res.summary) {
         setSummary(res.summary);
         setError(null);
+        if (!pausedRef.current && isSupabaseConfigured()) {
+          setStreamState('connected');
+        }
       } else {
         setError(res.error || (isRtl ? 'تعذر تحميل التحليلات الحية.' : 'Unable to load live analytics.'));
       }
@@ -254,32 +259,55 @@ export const AdminAnalyticsPanel: React.FC<AdminAnalyticsPanelProps> = ({
     }, 350);
   }, [loadSummary]);
 
-  // Real-time Server-Sent Events + BroadcastChannel + periodic fallback sync
+  // Real-time sync: Supabase Realtime on Vercel/Production, SSE in local Express mode, plus BroadcastChannel + periodic refresh
   useEffect(() => {
     if (livePaused) {
       setStreamState('paused');
       return;
     }
 
-    setStreamState('reconnecting');
+    const usingSupabase = isSupabaseConfigured();
+    setStreamState(usingSupabase ? 'connected' : 'reconnecting');
+
     let es: EventSource | null = null;
-    try {
-      if (typeof EventSource !== 'undefined') {
-        es = new EventSource('/api/analytics/stream');
-        es.addEventListener('connected', () => {
-          setStreamState('connected');
-        });
-        es.addEventListener('analytics-update', () => {
-          setStreamState('connected');
-          scheduleLiveRefresh();
-        });
-        es.onerror = () => {
-          setStreamState('reconnecting');
-        };
+    if (!usingSupabase) {
+      try {
+        if (typeof EventSource !== 'undefined') {
+          es = new EventSource('/api/analytics/stream');
+          es.addEventListener('connected', () => {
+            setStreamState('connected');
+          });
+          es.addEventListener('analytics-update', () => {
+            setStreamState('connected');
+            scheduleLiveRefresh();
+          });
+          es.onerror = () => {
+            setStreamState('reconnecting');
+          };
+        }
+      } catch {
+        setStreamState('reconnecting');
       }
-    } catch {
-      setStreamState('reconnecting');
     }
+
+    const sbClient = usingSupabase ? getSupabaseClient() : null;
+    const sbChannel = sbClient
+      ? sbClient
+          .channel(ANALYTICS_REALTIME_CHANNEL)
+          .on(
+            'postgres_changes',
+            { event: 'INSERT', schema: 'public', table: 'activity_logs' },
+            () => {
+              setStreamState('connected');
+              scheduleLiveRefresh();
+            }
+          )
+          .subscribe((status) => {
+            if (status === 'SUBSCRIBED') {
+              setStreamState('connected');
+            }
+          })
+      : null;
 
     let channel: BroadcastChannel | null = null;
     try {
@@ -302,6 +330,9 @@ export const AdminAnalyticsPanel: React.FC<AdminAnalyticsPanelProps> = ({
     return () => {
       es?.close();
       channel?.close();
+      if (sbClient && sbChannel) {
+        void sbClient.removeChannel(sbChannel);
+      }
       window.clearInterval(periodicTimer);
       if (debounceFetchRef.current !== null) {
         window.clearTimeout(debounceFetchRef.current);

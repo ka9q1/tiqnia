@@ -1,3 +1,4 @@
+import { getSupabaseClient, isSupabaseConfigured } from './supabaseClient';
 import type {
   AnalyticsDevice,
   AnalyticsEventType,
@@ -7,6 +8,7 @@ import type {
 } from '../types/cms';
 
 export const ANALYTICS_BROADCAST_CHANNEL = 'at_analytics_live';
+export const ANALYTICS_REALTIME_CHANNEL = 'at_analytics_realtime_v1';
 const SESSION_KEY = 'at_analytics_sid';
 
 export function getAnalyticsSessionId(): string {
@@ -131,8 +133,21 @@ export async function fetchAnalyticsSummary(
   range: AnalyticsTimeRange
 ): Promise<{ ok: boolean; summary?: AnalyticsSummary; error?: string }> {
   try {
+    const headers: Record<string, string> = {};
+    if (isSupabaseConfigured()) {
+      const sb = getSupabaseClient();
+      if (sb) {
+        const { data } = await sb.auth.getSession();
+        const accessToken = data.session?.access_token;
+        if (accessToken) {
+          headers.Authorization = `Bearer ${accessToken}`;
+        }
+      }
+    }
+
     const res = await fetch(`/api/analytics/summary?range=${encodeURIComponent(range)}`, {
       cache: 'no-store',
+      headers,
     });
     if (!res.ok) {
       return { ok: false, error: `HTTP ${res.status}` };

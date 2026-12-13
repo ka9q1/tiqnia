@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { ImageSlotField } from '../../components/admin/ImageSlotField';
+import { HeroFooterVisualStudio } from '../../components/admin/HeroFooterVisualStudio';
 import {
   deleteFaq,
   deleteInquiry,
@@ -73,7 +74,7 @@ interface ModuleSharedProps {
 
 /* 1. CONTENT MANAGEMENT */
 export const ContentModule: React.FC<ModuleSharedProps> = ({ actor, notify }) => {
-  const { lang, content } = useApp();
+  const { lang, content, refreshCms } = useApp();
   const [draft, setDraft] = useState<PageContent>(content);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -89,31 +90,48 @@ export const ContentModule: React.FC<ModuleSharedProps> = ({ actor, notify }) =>
     setDraft((prev) => ({ ...prev, [key]: value }));
   };
 
+  const patchDraft = (patch: Partial<PageContent>) => {
+    setDirty(true);
+    setDraft((prev) => ({ ...prev, ...patch }));
+  };
+
+  const instantSaveDraft = async (nextDraft: PageContent, successMessage?: string) => {
+    setSaving(true);
+    setDraft(nextDraft);
+    const res = await savePageContent(nextDraft, actor);
+    setSaving(false);
+    if (!res.ok) {
+      notify(res.error || 'Error saving content', true);
+      return;
+    }
+    setDirty(false);
+    await refreshCms();
+    notify(
+      successMessage ||
+        (lang === 'ar'
+          ? 'تم حفظ الإعدادات وتطبيقها مباشرة على الموقع.'
+          : 'Settings saved and applied live.')
+    );
+  };
+
   const instantSaveImageField = async (
     key: 'heroBackdropUrl' | 'introImageUrl' | 'approachBackdropUrl' | 'techShowcaseImageUrl' | 'ctaBackdropUrl',
     nextUrl: string
   ) => {
     const nextDraft: PageContent = { ...draft, [key]: nextUrl };
-    setDraft(nextDraft);
-    const res = await savePageContent(nextDraft, actor);
-    if (!res.ok) {
-      notify(res.error || 'Error saving image', true);
-      return;
-    }
-    setDirty(false);
+    await instantSaveDraft(
+      nextDraft,
+      lang === 'ar' ? 'تم رفع الصورة وتحديث الموقع لحظياً.' : 'Image uploaded and applied live.'
+    );
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
-    const res = await savePageContent(draft, actor);
-    setSaving(false);
-    if (!res.ok) return notify(res.error || 'Error saving content', true);
-    setDirty(false);
-    notify(
+    await instantSaveDraft(
+      draft,
       lang === 'ar'
-        ? 'تم حفظ محتوى الصفحات وظهوره مباشرة في الموقع.'
-        : 'Page content saved and published live.'
+        ? 'تم حفظ محتوى الصفحات وإعدادات الهيرو والتذييل وظهورها مباشرة في الموقع.'
+        : 'Page content, Hero, and Footer Hero settings saved live.'
     );
   };
 
@@ -141,7 +159,27 @@ export const ContentModule: React.FC<ModuleSharedProps> = ({ actor, notify }) =>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#0E1523] p-6 space-y-4">
-          <h3 className="text-sm font-bold text-[#0F172A] dark:text-[#F8FAFC]">Hero Section</h3>
+          <h3 className="text-sm font-bold text-[#0F172A] dark:text-[#F8FAFC]">
+            {lang === 'ar' ? 'نصوص قسم الهيرو الرئيسي (Hero)' : 'Hero Section Copy'}
+          </h3>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="block space-y-1 text-xs">
+              <span className="text-[#475569] dark:text-[#CBD5E1]">الشريط التعريفي العلوي (AR)</span>
+              <input
+                value={draft.heroEyebrowAr}
+                onChange={(e) => updateField('heroEyebrowAr', e.target.value)}
+                className="w-full rounded-lg border border-[#E2E8F0] dark:border-white/[0.12] bg-white dark:bg-[#0B1220] text-[#0F172A] dark:text-[#F8FAFC] px-3 py-2 text-xs focus:outline-none focus:border-[#2D8CFF]"
+              />
+            </label>
+            <label className="block space-y-1 text-xs">
+              <span className="text-[#475569] dark:text-[#CBD5E1]">Top Eyebrow (EN)</span>
+              <input
+                value={draft.heroEyebrowEn}
+                onChange={(e) => updateField('heroEyebrowEn', e.target.value)}
+                className="w-full rounded-lg border border-[#E2E8F0] dark:border-white/[0.12] bg-white dark:bg-[#0B1220] text-[#0F172A] dark:text-[#F8FAFC] px-3 py-2 text-xs focus:outline-none focus:border-[#2D8CFF]"
+              />
+            </label>
+          </div>
           <label className="block space-y-1 text-xs">
             <span className="text-[#475569] dark:text-[#CBD5E1]">العنوان الرئيسي (AR)</span>
             <input
@@ -291,30 +329,31 @@ export const ContentModule: React.FC<ModuleSharedProps> = ({ actor, notify }) =>
         </div>
       </div>
 
+      {/* Comprehensive Main Hero & Independent Footer Hero Visual Studio */}
+      <HeroFooterVisualStudio
+        lang={lang}
+        draft={draft}
+        saving={saving}
+        actor={actor}
+        notify={notify}
+        onPatchDraft={patchDraft}
+        onInstantSave={instantSaveDraft}
+      />
+
       {/* Site Visuals & Section Backdrops (Direct Studio Upload with Instant Live Sync) */}
       <div className="rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#0E1523] p-6 space-y-5">
         <div>
           <h3 className="text-sm font-bold text-[#0F172A] dark:text-[#F8FAFC]">
-            {lang === 'ar' ? 'صور الصفحات والخلفيات (رفع مباشر من الاستوديو — ظهور فوري)' : 'Site Section Visuals & Backdrops (Instant Live Sync)'}
+            {lang === 'ar' ? 'صور باقي أقسام الموقع (رفع مباشر من الاستوديو — ظهور فوري)' : 'Other Section Visuals & Backdrops (Instant Live Sync)'}
           </h3>
           <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
             {lang === 'ar'
-              ? 'اختر أي صورة من الاستوديو أو اسحبها إلى المربع — تُرفع وتظهر مباشرة في القسم المحدد بالموقع دون الحاجة للرفع المسبق في مكتبة الوسائط.'
-              : 'Pick any image from your device gallery or drag & drop — it uploads and appears live immediately in the exact section.'}
+              ? 'اختر أي صورة من الاستوديو — تُرفع إلى Supabase Storage وتظهر مباشرة في القسم المحدد بالموقع.'
+              : 'Pick any image from your device gallery — it uploads to Supabase Storage and appears live immediately.'}
           </p>
         </div>
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <ImageSlotField
-            labelAr="خلفية الهيرو الرئيسية"
-            labelEn="Hero Section Backdrop"
-            value={draft.heroBackdropUrl || '/src/assets/images/hero_studio_centerpiece_1796852141384.jpg'}
-            onChange={(url) => updateField('heroBackdropUrl', url)}
-            onInstantSave={(url) => instantSaveImageField('heroBackdropUrl', url)}
-            category="hero"
-            actor={actor}
-            notify={notify}
-          />
           <ImageSlotField
             labelAr="صورة قسم من نحن والمقدمة"
             labelEn="Company Intro & About Visual"
@@ -338,7 +377,7 @@ export const ContentModule: React.FC<ModuleSharedProps> = ({ actor, notify }) =>
           <ImageSlotField
             labelAr="صورة قسم الركائز التقنية والحلول"
             labelEn="Technology Pillars Visual"
-            value={draft.techShowcaseImageUrl || '/src/assets/images/tech_digital_command_v2.png'}
+            value={draft.techShowcaseImageUrl || '/src/assets/images/digital_platform_showcase_1796945678659.jpg'}
             onChange={(url) => updateField('techShowcaseImageUrl', url)}
             onInstantSave={(url) => instantSaveImageField('techShowcaseImageUrl', url)}
             category="sections"
@@ -531,7 +570,7 @@ export const ContentModule: React.FC<ModuleSharedProps> = ({ actor, notify }) =>
 
 /* 2. SERVICES MANAGEMENT */
 export const ServicesModule: React.FC<ModuleSharedProps> = ({ actor, notify }) => {
-  const { lang, services } = useApp();
+  const { lang, services, refreshCms } = useApp();
   const [editing, setEditing] = useState<ServiceItem | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<ServiceItem | null>(null);
   const [quickUploadingId, setQuickUploadingId] = useState<string | null>(null);
@@ -564,6 +603,7 @@ export const ServicesModule: React.FC<ModuleSharedProps> = ({ actor, notify }) =
     const res = await upsertService(editing, actor);
     if (!res.ok) return notify(res.error || 'Failed to save service', true);
     setEditing(null);
+    await refreshCms();
     notify(lang === 'ar' ? 'تم حفظ الخدمة وظهورها مباشرة في الموقع.' : 'Service saved live.');
   };
 
@@ -582,6 +622,7 @@ export const ServicesModule: React.FC<ModuleSharedProps> = ({ actor, notify }) =
     if (!saveRes.ok) {
       return notify(saveRes.error || 'Failed to save image', true);
     }
+    await refreshCms();
     notify(
       lang === 'ar'
         ? `تم تحديث صورة "${srv.titleAr}" مباشرة في الموقع.`
@@ -592,6 +633,7 @@ export const ServicesModule: React.FC<ModuleSharedProps> = ({ actor, notify }) =
   const handleTogglePublished = async (srv: ServiceItem) => {
     const res = await upsertService({ ...srv, isPublished: !srv.isPublished }, actor);
     if (!res.ok) return notify(res.error || 'Failed to update status', true);
+    await refreshCms();
     notify(
       lang === 'ar'
         ? srv.isPublished
@@ -608,6 +650,7 @@ export const ServicesModule: React.FC<ModuleSharedProps> = ({ actor, notify }) =
     const res = await deleteService(confirmDelete.id, actor);
     setConfirmDelete(null);
     if (!res.ok) return notify(res.error || 'Failed to delete', true);
+    await refreshCms();
     notify(lang === 'ar' ? 'تم حذف الخدمة مباشرة.' : 'Service deleted live.');
   };
 
@@ -880,7 +923,7 @@ const PROJECT_CATEGORY_OPTIONS: {
 ];
 
 export const ProjectsModule: React.FC<ModuleSharedProps> = ({ actor, notify }) => {
-  const { lang, projects } = useApp();
+  const { lang, projects, refreshCms } = useApp();
   const [editing, setEditing] = useState<ProjectItem | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<ProjectItem | null>(null);
   const [extraGalleryDraft, setExtraGalleryDraft] = useState('');
@@ -924,6 +967,7 @@ export const ProjectsModule: React.FC<ModuleSharedProps> = ({ actor, notify }) =
     if (!res.ok) return notify(res.error || 'Error saving project', true);
     setEditing(null);
     setExtraGalleryDraft('');
+    await refreshCms();
     notify(lang === 'ar' ? 'تم حفظ المشروع وظهوره مباشرة في الموقع.' : 'Project saved live.');
   };
 
@@ -940,6 +984,7 @@ export const ProjectsModule: React.FC<ModuleSharedProps> = ({ actor, notify }) =
     const saveRes = await upsertProject({ ...proj, imageUrl: up.asset.url }, actor);
     setQuickUploadingId(null);
     if (!saveRes.ok) return notify(saveRes.error || 'Error saving cover image', true);
+    await refreshCms();
     notify(
       lang === 'ar'
         ? `تم تحديث صورة غلاف "${proj.titleAr}" مباشرة في الموقع.`
@@ -950,6 +995,7 @@ export const ProjectsModule: React.FC<ModuleSharedProps> = ({ actor, notify }) =
   const handleToggleProjectPublished = async (proj: ProjectItem) => {
     const res = await upsertProject({ ...proj, isPublished: !proj.isPublished }, actor);
     if (!res.ok) return notify(res.error || 'Error updating status', true);
+    await refreshCms();
     notify(
       lang === 'ar'
         ? proj.isPublished
@@ -966,6 +1012,7 @@ export const ProjectsModule: React.FC<ModuleSharedProps> = ({ actor, notify }) =
     const res = await insertProjectDraftTemplates(actor);
     setSeedingTemplates(false);
     if (!res.ok) return notify(res.error || 'Error inserting templates', true);
+    await refreshCms();
     notify(
       lang === 'ar'
         ? `تم إدراج ${res.count} قوالب مشاريع كمسودات غير منشورة للتعديل.`
@@ -978,6 +1025,7 @@ export const ProjectsModule: React.FC<ModuleSharedProps> = ({ actor, notify }) =
     const res = await deleteProject(confirmDelete.id, actor);
     setConfirmDelete(null);
     if (!res.ok) return notify(res.error || 'Error deleting', true);
+    await refreshCms();
     notify(lang === 'ar' ? 'تم حذف المشروع مباشرة.' : 'Project deleted live.');
   };
 
@@ -1296,99 +1344,176 @@ export const ProjectsModule: React.FC<ModuleSharedProps> = ({ actor, notify }) =
       {projects.length === 0 ? (
         <div className="rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#0E1523] p-10 text-center space-y-3">
           <p className="text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
-            {lang === 'ar' ? 'لا توجد مشاريع مضافة بعد' : 'No projects added yet'}
+            {lang === 'ar' ? 'لا توجد مشاريع مضافة بعد في قاعدة البيانات' : 'No projects added in database yet'}
           </p>
-          <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+          <p className="text-xs text-[#64748B] dark:text-[#94A3B8] max-w-md mx-auto leading-relaxed">
             {lang === 'ar'
-              ? 'أضف مشاريعك الحقيقية فقط لتظهر في الموقع العام، أو أدرج قوالب مسودات جاهزة لتعديلها ونشرها لاحقاً.'
-              : 'Add verified client projects to display publicly, or insert draft templates to customize before publishing.'}
+              ? 'تم إخفاء أي مشاريع تجريبية من الموقع العام. أضف مشاريعك الحقيقية من هنا لتظهر مباشرة في معرض الأعمال مع كامل صلاحيات التعديل والنشر والحذف.'
+              : 'Placeholder projects are hidden from the public site. Add your real projects here with full edit, publish, and delete control.'}
           </p>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#0E1523]">
-          <table className="w-full min-w-[640px] text-sm">
-            <thead className="border-b border-[#E2E8F0] dark:border-white/[0.08] bg-[#F8FAFC] dark:bg-[#0B1220] text-xs text-[#64748B] dark:text-[#94A3B8]">
-              <tr>
-                <th className="px-4 py-3 text-start">{lang === 'ar' ? 'الغلاف والمشروع' : 'Cover & Project'}</th>
-                <th className="px-4 py-3 text-start">{lang === 'ar' ? 'التخصص' : 'Category'}</th>
-                <th className="px-4 py-3 text-start">{lang === 'ar' ? 'الحالة' : 'Status'}</th>
-                <th className="px-4 py-3 text-end">{lang === 'ar' ? 'إجراءات' : 'Actions'}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#E2E8F0] dark:divide-white/[0.06]">
-              {projects.map((p) => (
-                <tr key={p.id} className="hover:bg-[#F8FAFC] dark:hover:bg-white/[0.03]">
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-3">
-                      <div className="relative h-11 w-16 shrink-0 overflow-hidden rounded-lg border border-[#E2E8F0] dark:border-white/[0.1] bg-[#040E1A]">
-                        <SafeImage src={p.imageUrl} alt={p.titleAr} className="h-full w-full object-cover" />
-                        {quickUploadingId === p.id && (
-                          <div className="absolute inset-0 flex items-center justify-center bg-black/50">
-                            <Loader2 className="h-4 w-4 animate-spin text-white" />
-                          </div>
-                        )}
+        <>
+          {/* Mobile-friendly project cards with direct Edit / Publish / Delete controls */}
+          <div className="space-y-3 md:hidden">
+            {projects.map((p) => (
+              <div
+                key={p.id}
+                className="rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#0E1523] p-4 space-y-3"
+              >
+                <div className="flex items-start gap-3">
+                  <div className="relative h-14 w-20 shrink-0 overflow-hidden rounded-lg border border-[#E2E8F0] dark:border-white/[0.1] bg-[#040E1A]">
+                    <SafeImage src={p.imageUrl} alt={p.titleAr} className="h-full w-full object-cover" />
+                    {quickUploadingId === p.id && (
+                      <div className="absolute inset-0 flex items-center justify-center bg-black/50">
+                        <Loader2 className="h-4 w-4 animate-spin text-white" />
                       </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-semibold text-[#0F172A] dark:text-[#F8FAFC] truncate">
-                            {lang === 'ar' ? p.titleAr : p.titleEn}
-                          </span>
-                          {p.isFeatured && (
-                            <span className="text-[11px] font-semibold text-[#1D72E8] dark:text-[#38BDF8]">
-                              ({lang === 'ar' ? 'مميز' : 'Featured'})
-                            </span>
-                          )}
-                        </div>
-                        <label className="mt-0.5 inline-flex cursor-pointer items-center gap-1 text-[11px] font-semibold text-[#1D72E8] dark:text-[#38BDF8] hover:underline">
-                          <Camera className="h-3 w-3" />
-                          <span>{lang === 'ar' ? 'تغيير الغلاف من الاستوديو' : 'Change cover from studio'}</span>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            className="sr-only"
-                            disabled={quickUploadingId === p.id}
-                            onChange={(e) => void handleQuickProjectCover(p, e)}
-                          />
-                        </label>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 text-xs text-[#475569] dark:text-[#CBD5E1]">
-                    {lang === 'ar' ? p.categoryAr : p.categoryEn}
-                  </td>
-                  <td className="px-4 py-3 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => void handleToggleProjectPublished(p)}
-                      className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                        p.isPublished
-                          ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/25'
-                          : 'bg-slate-100 dark:bg-white/[0.08] text-[#64748B] dark:text-[#94A3B8] hover:bg-slate-200 dark:hover:bg-white/[0.14]'
-                      }`}
-                    >
-                      {p.isPublished ? (lang === 'ar' ? 'منشور' : 'Published') : (lang === 'ar' ? 'مسودة' : 'Draft')}
-                    </button>
-                  </td>
-                  <td className="px-4 py-3 text-end space-x-2 space-x-reverse">
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <p className="font-semibold text-sm text-[#0F172A] dark:text-[#F8FAFC] leading-snug">
+                      {lang === 'ar' ? p.titleAr : p.titleEn}
+                    </p>
+                    <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+                      {lang === 'ar' ? p.categoryAr : p.categoryEn}
+                    </p>
+                    <label className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-semibold text-[#1D72E8] dark:text-[#38BDF8]">
+                      <Camera className="h-3 w-3" />
+                      <span>{lang === 'ar' ? 'تغيير الغلاف' : 'Change cover'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="sr-only"
+                        disabled={quickUploadingId === p.id}
+                        onChange={(e) => void handleQuickProjectCover(p, e)}
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E2E8F0] dark:border-white/[0.06]">
+                  <button
+                    type="button"
+                    onClick={() => void handleToggleProjectPublished(p)}
+                    className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                      p.isPublished
+                        ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-slate-100 dark:bg-white/[0.08] text-[#64748B] dark:text-[#94A3B8]'
+                    }`}
+                  >
+                    {p.isPublished ? (lang === 'ar' ? 'منشور' : 'Published') : (lang === 'ar' ? 'مسودة' : 'Draft')}
+                  </button>
+
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => {
                         setExtraGalleryDraft('');
                         setEditing(p);
                       }}
-                      className="text-xs text-[#2D8CFF] font-semibold hover:underline"
+                      className="rounded-lg border border-[#2D8CFF]/40 bg-[#2D8CFF]/10 px-3 py-1.5 text-xs font-semibold text-[#2D8CFF]"
                     >
                       {lang === 'ar' ? 'تعديل' : 'Edit'}
                     </button>
-                    <button type="button" onClick={() => setConfirmDelete(p)} className="text-xs text-[#DC2626] dark:text-rose-400 font-semibold hover:underline">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(p)}
+                      className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-500"
+                    >
                       {lang === 'ar' ? 'حذف' : 'Delete'}
                     </button>
-                  </td>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop project table */}
+          <div className="hidden md:block overflow-x-auto rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#0E1523]">
+            <table className="w-full min-w-[640px] text-sm">
+              <thead className="border-b border-[#E2E8F0] dark:border-white/[0.08] bg-[#F8FAFC] dark:bg-[#0B1220] text-xs text-[#64748B] dark:text-[#94A3B8]">
+                <tr>
+                  <th className="px-4 py-3 text-start">{lang === 'ar' ? 'الغلاف والمشروع' : 'Cover & Project'}</th>
+                  <th className="px-4 py-3 text-start">{lang === 'ar' ? 'التخصص' : 'Category'}</th>
+                  <th className="px-4 py-3 text-start">{lang === 'ar' ? 'الحالة' : 'Status'}</th>
+                  <th className="px-4 py-3 text-end">{lang === 'ar' ? 'إجراءات' : 'Actions'}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-[#E2E8F0] dark:divide-white/[0.06]">
+                {projects.map((p) => (
+                  <tr key={p.id} className="hover:bg-[#F8FAFC] dark:hover:bg-white/[0.03]">
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-3">
+                        <div className="relative h-11 w-16 shrink-0 overflow-hidden rounded-lg border border-[#E2E8F0] dark:border-white/[0.1] bg-[#040E1A]">
+                          <SafeImage src={p.imageUrl} alt={p.titleAr} className="h-full w-full object-cover" />
+                          {quickUploadingId === p.id && (
+                            <div className="absolute inset-0 flex items-center justify-center bg-black/50">
+                              <Loader2 className="h-4 w-4 animate-spin text-white" />
+                            </div>
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-semibold text-[#0F172A] dark:text-[#F8FAFC] truncate">
+                              {lang === 'ar' ? p.titleAr : p.titleEn}
+                            </span>
+                            {p.isFeatured && (
+                              <span className="text-[11px] font-semibold text-[#1D72E8] dark:text-[#38BDF8]">
+                                ({lang === 'ar' ? 'مميز' : 'Featured'})
+                              </span>
+                            )}
+                          </div>
+                          <label className="mt-0.5 inline-flex cursor-pointer items-center gap-1 text-[11px] font-semibold text-[#1D72E8] dark:text-[#38BDF8] hover:underline">
+                            <Camera className="h-3 w-3" />
+                            <span>{lang === 'ar' ? 'تغيير الغلاف من الاستوديو' : 'Change cover from studio'}</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="sr-only"
+                              disabled={quickUploadingId === p.id}
+                              onChange={(e) => void handleQuickProjectCover(p, e)}
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-[#475569] dark:text-[#CBD5E1]">
+                      {lang === 'ar' ? p.categoryAr : p.categoryEn}
+                    </td>
+                    <td className="px-4 py-3 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleProjectPublished(p)}
+                        className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                          p.isPublished
+                            ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/25'
+                            : 'bg-slate-100 dark:bg-white/[0.08] text-[#64748B] dark:text-[#94A3B8] hover:bg-slate-200 dark:hover:bg-white/[0.14]'
+                        }`}
+                      >
+                        {p.isPublished ? (lang === 'ar' ? 'منشور' : 'Published') : (lang === 'ar' ? 'مسودة' : 'Draft')}
+                      </button>
+                    </td>
+                    <td className="px-4 py-3 text-end space-x-2 space-x-reverse">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setExtraGalleryDraft('');
+                          setEditing(p);
+                        }}
+                        className="text-xs text-[#2D8CFF] font-semibold hover:underline"
+                      >
+                        {lang === 'ar' ? 'تعديل' : 'Edit'}
+                      </button>
+                      <button type="button" onClick={() => setConfirmDelete(p)} className="text-xs text-[#DC2626] dark:text-rose-400 font-semibold hover:underline">
+                        {lang === 'ar' ? 'حذف' : 'Delete'}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       {confirmDelete && (

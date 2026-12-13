@@ -4,7 +4,6 @@ import {
   DEFAULT_FAQS,
   DEFAULT_MEDIA_ASSETS,
   DEFAULT_PAGE_CONTENT,
-  DEFAULT_PROJECTS,
   DEFAULT_SEO_META,
   DEFAULT_SERVICES,
   DEFAULT_SITE_SETTINGS,
@@ -14,7 +13,11 @@ import type {
   AdminProfile,
   AdminRole,
   FaqItem,
+  FocalPointValue,
+  FooterHeroMode,
   GlobalThemeSettings,
+  HeroTextAlign,
+  HeroVisualMode,
   InquiryItem,
   InquiryStatus,
   MediaAsset,
@@ -209,7 +212,7 @@ function getDefaultSnapshot(): CmsSnapshot {
     settings: DEFAULT_SITE_SETTINGS,
     content: DEFAULT_PAGE_CONTENT,
     services: DEFAULT_SERVICES,
-    projects: DEFAULT_PROJECTS,
+    projects: [],
     faqs: DEFAULT_FAQS,
     inquiries: [],
     media: DEFAULT_MEDIA_ASSETS,
@@ -251,6 +254,146 @@ function normalizeSocialLinks(raw: unknown, fallbackFacebook = ''): SocialLinks 
   };
 }
 
+const VALID_FOCAL_POINTS = new Set<FocalPointValue>([
+  'left top',
+  'center top',
+  'right top',
+  'left center',
+  'center center',
+  'right center',
+  'left bottom',
+  'center bottom',
+  'right bottom',
+]);
+
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+
+function clampInt(v: unknown, min: number, max: number, fallback: number): number {
+  const n = typeof v === 'number' ? v : Number(v);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.round(Math.max(min, Math.min(max, n)));
+}
+
+function normalizeFocalPoint(val: unknown, fallback: FocalPointValue = 'center center'): FocalPointValue {
+  return typeof val === 'string' && VALID_FOCAL_POINTS.has(val as FocalPointValue)
+    ? (val as FocalPointValue)
+    : fallback;
+}
+
+function normalizeHexColor(val: unknown, fallback: string): string {
+  if (typeof val === 'string' && HEX_COLOR_RE.test(val.trim())) {
+    return val.trim().toUpperCase();
+  }
+  return fallback;
+}
+
+function normalizeHeroMode(raw: Partial<PageContent> | undefined, fallback: HeroVisualMode = '3d'): HeroVisualMode {
+  if (raw?.heroMode === '3d' || raw?.heroMode === 'photo' || raw?.heroMode === 'hybrid') {
+    return raw.heroMode;
+  }
+  if (raw?.heroShow3D === false) return 'photo';
+  return fallback;
+}
+
+function normalizeFooterHeroMode(raw: unknown, fallback: FooterHeroMode = 'classic'): FooterHeroMode {
+  if (raw === 'classic' || raw === 'photo' || raw === 'hybrid') return raw;
+  return fallback;
+}
+
+function normalizeHeroTextAlign(raw: unknown, fallback: HeroTextAlign = 'center'): HeroTextAlign {
+  if (raw === 'center' || raw === 'start') return raw;
+  return fallback;
+}
+
+export function normalizeHeroAndFooterVisuals(
+  raw: Partial<PageContent> | undefined,
+  defaults: PageContent = DEFAULT_PAGE_CONTENT
+): PageContent {
+  const merged: PageContent = { ...defaults, ...(raw || {}) };
+  const heroMode = normalizeHeroMode(raw, defaults.heroMode || '3d');
+  const footerHeroMode = normalizeFooterHeroMode(raw?.footerHeroMode, defaults.footerHeroMode || 'classic');
+
+  const rawHeroUrl = merged.heroBackdropUrl || '';
+  const heroBackdropUrl =
+    !rawHeroUrl ||
+    rawHeroUrl === '/assets/aistudio/IMG_6327_a93c8cd8.jpeg' ||
+    rawHeroUrl.includes('hero_reel_ai_security')
+      ? defaults.heroBackdropUrl
+      : sanitizeSafeImageUrl(rawHeroUrl) || defaults.heroBackdropUrl;
+
+  const footerHeroImageUrl =
+    sanitizeSafeImageUrl(merged.footerHeroImageUrl || '') || defaults.footerHeroImageUrl;
+
+  const techShowcaseImageUrl =
+    !merged.techShowcaseImageUrl ||
+    merged.techShowcaseImageUrl === '/src/assets/images/service_ai_infrastructure_1796781055834.jpg' ||
+    merged.techShowcaseImageUrl.includes('tech_digital_command_v2')
+      ? defaults.techShowcaseImageUrl
+      : sanitizeSafeImageUrl(merged.techShowcaseImageUrl) || defaults.techShowcaseImageUrl;
+
+  return {
+    ...merged,
+    heroMode,
+    heroShow3D: heroMode !== 'photo',
+    heroBackdropUrl,
+    heroBackdropOpacity: clampInt(raw?.heroBackdropOpacity, 0, 100, defaults.heroBackdropOpacity ?? 12),
+    heroBackdropBrightness: clampInt(raw?.heroBackdropBrightness, 40, 160, defaults.heroBackdropBrightness ?? 100),
+    heroBackdropContrast: clampInt(raw?.heroBackdropContrast, 60, 150, defaults.heroBackdropContrast ?? 100),
+    heroBackdropBlur: clampInt(raw?.heroBackdropBlur, 0, 12, defaults.heroBackdropBlur ?? 0),
+    heroOverlayOpacity: clampInt(raw?.heroOverlayOpacity, 0, 100, defaults.heroOverlayOpacity ?? 100),
+    heroOverlayColor: normalizeHexColor(raw?.heroOverlayColor, defaults.heroOverlayColor || '#040B16'),
+    heroFocalPoint: normalizeFocalPoint(raw?.heroFocalPoint, defaults.heroFocalPoint || 'center center'),
+    heroTextAlign: normalizeHeroTextAlign(raw?.heroTextAlign, defaults.heroTextAlign || 'center'),
+    hero3DOpacity: clampInt(raw?.hero3DOpacity, 20, 100, defaults.hero3DOpacity ?? 100),
+    heroShowEyebrow: typeof raw?.heroShowEyebrow === 'boolean' ? raw.heroShowEyebrow : defaults.heroShowEyebrow !== false,
+    heroShowHighlights:
+      typeof raw?.heroShowHighlights === 'boolean' ? raw.heroShowHighlights : defaults.heroShowHighlights !== false,
+    heroShowScrollCue:
+      typeof raw?.heroShowScrollCue === 'boolean' ? raw.heroShowScrollCue : defaults.heroShowScrollCue !== false,
+    footerHeroMode,
+    footerHeroImageUrl,
+    footerHeroOpacity: clampInt(raw?.footerHeroOpacity, 0, 100, defaults.footerHeroOpacity ?? 72),
+    footerHeroBrightness: clampInt(raw?.footerHeroBrightness, 40, 160, defaults.footerHeroBrightness ?? 95),
+    footerHeroContrast: clampInt(raw?.footerHeroContrast, 60, 150, defaults.footerHeroContrast ?? 105),
+    footerHeroBlur: clampInt(raw?.footerHeroBlur, 0, 12, defaults.footerHeroBlur ?? 0),
+    footerHeroOverlayOpacity: clampInt(raw?.footerHeroOverlayOpacity, 0, 100, defaults.footerHeroOverlayOpacity ?? 70),
+    footerHeroOverlayColor: normalizeHexColor(raw?.footerHeroOverlayColor, defaults.footerHeroOverlayColor || '#040E1A'),
+    footerHeroFocalPoint: normalizeFocalPoint(raw?.footerHeroFocalPoint, defaults.footerHeroFocalPoint || 'center center'),
+    footerHeroShowBanner:
+      typeof raw?.footerHeroShowBanner === 'boolean'
+        ? raw.footerHeroShowBanner
+        : Boolean(defaults.footerHeroShowBanner),
+    footerHeroTitleAr:
+      typeof raw?.footerHeroTitleAr === 'string' && raw.footerHeroTitleAr.trim()
+        ? raw.footerHeroTitleAr
+        : defaults.footerHeroTitleAr,
+    footerHeroTitleEn:
+      typeof raw?.footerHeroTitleEn === 'string' && raw.footerHeroTitleEn.trim()
+        ? raw.footerHeroTitleEn
+        : defaults.footerHeroTitleEn,
+    footerHeroSubtitleAr:
+      typeof raw?.footerHeroSubtitleAr === 'string' && raw.footerHeroSubtitleAr.trim()
+        ? raw.footerHeroSubtitleAr
+        : defaults.footerHeroSubtitleAr,
+    footerHeroSubtitleEn:
+      typeof raw?.footerHeroSubtitleEn === 'string' && raw.footerHeroSubtitleEn.trim()
+        ? raw.footerHeroSubtitleEn
+        : defaults.footerHeroSubtitleEn,
+    footerHeroCtaAr:
+      typeof raw?.footerHeroCtaAr === 'string' && raw.footerHeroCtaAr.trim()
+        ? raw.footerHeroCtaAr
+        : defaults.footerHeroCtaAr,
+    footerHeroCtaEn:
+      typeof raw?.footerHeroCtaEn === 'string' && raw.footerHeroCtaEn.trim()
+        ? raw.footerHeroCtaEn
+        : defaults.footerHeroCtaEn,
+    introImageUrl: sanitizeSafeImageUrl(merged.introImageUrl || '') || defaults.introImageUrl,
+    approachBackdropUrl: sanitizeSafeImageUrl(merged.approachBackdropUrl || '') || defaults.approachBackdropUrl,
+    techShowcaseImageUrl,
+    ctaBackdropUrl: sanitizeSafeImageUrl(merged.ctaBackdropUrl || '') || defaults.ctaBackdropUrl,
+  };
+}
+
 function migrateLegacyContent(
   stored: Partial<PageContent> | undefined,
   defaults: PageContent,
@@ -281,13 +424,27 @@ function migrateLegacyContent(
     }
     if (
       !merged.heroBackdropUrl ||
-      merged.heroBackdropUrl === '/assets/aistudio/IMG_6327_a93c8cd8.jpeg'
+      merged.heroBackdropUrl === '/assets/aistudio/IMG_6327_a93c8cd8.jpeg' ||
+      merged.heroBackdropUrl.includes('hero_reel_ai_security')
     ) {
       merged.heroBackdropUrl = defaults.heroBackdropUrl;
     }
+    if (typeof merged.heroBackdropOpacity !== 'number') {
+      merged.heroBackdropOpacity = defaults.heroBackdropOpacity ?? 12;
+    }
+    if (typeof merged.heroBackdropBrightness !== 'number') {
+      merged.heroBackdropBrightness = defaults.heroBackdropBrightness ?? 100;
+    }
+    if (typeof merged.heroOverlayOpacity !== 'number') {
+      merged.heroOverlayOpacity = defaults.heroOverlayOpacity ?? 100;
+    }
+    if (typeof merged.heroShow3D !== 'boolean') {
+      merged.heroShow3D = defaults.heroShow3D !== false;
+    }
     if (
       !merged.techShowcaseImageUrl ||
-      merged.techShowcaseImageUrl === '/src/assets/images/service_ai_infrastructure_1796781055834.jpg'
+      merged.techShowcaseImageUrl === '/src/assets/images/service_ai_infrastructure_1796781055834.jpg' ||
+      merged.techShowcaseImageUrl.includes('tech_digital_command_v2')
     ) {
       merged.techShowcaseImageUrl = defaults.techShowcaseImageUrl;
     }
@@ -324,7 +481,7 @@ function migrateLegacyContent(
       merged.ctaButtonEn = defaults.ctaButtonEn;
     }
   }
-  return merged;
+  return normalizeHeroAndFooterVisuals(merged, defaults);
 }
 
 function normalizeStoredSnapshot(parsed: StoredCmsPayload): CmsSnapshot {
@@ -381,12 +538,9 @@ function normalizeStoredSnapshot(parsed: StoredCmsPayload): CmsSnapshot {
     }
   }
 
-  const migratedProjects: ProjectItem[] =
-    Array.isArray(parsed.projects) && parsed.projects.length > 0
-      ? parsed.projects
-      : storedVersion < 6
-      ? defaults.projects
-      : [];
+  const migratedProjects: ProjectItem[] = Array.isArray(parsed.projects)
+    ? parsed.projects
+    : [];
 
   return {
     settings: {
@@ -589,8 +743,9 @@ export async function fetchPublicCmsData(): Promise<RepositoryResult<CmsSnapshot
         }
       : local.settings;
 
-    const mappedContent: PageContent = resolvedContentRow?.payload
-      ? { ...local.content, ...(resolvedContentRow.payload as Partial<PageContent>) }
+    const rawPayload = (resolvedContentRow?.payload as Partial<PageContent> | undefined) || undefined;
+    const mappedContent: PageContent = rawPayload
+      ? normalizeHeroAndFooterVisuals(rawPayload, DEFAULT_PAGE_CONTENT)
       : local.content;
 
     const mappedThemeSettings: GlobalThemeSettings =
@@ -638,7 +793,7 @@ export async function fetchPublicCmsData(): Promise<RepositoryResult<CmsSnapshot
         : local.themePresets;
 
     const mappedServices: ServiceItem[] =
-      servicesRes.data && servicesRes.data.length > 0
+      !servicesRes.error && Array.isArray(servicesRes.data)
         ? servicesRes.data.map((row) => ({
             id: row.id,
             slug: row.slug,
@@ -688,7 +843,7 @@ export async function fetchPublicCmsData(): Promise<RepositoryResult<CmsSnapshot
     }));
 
     const mappedFaqs: FaqItem[] =
-      faqsRes.data && faqsRes.data.length > 0
+      !faqsRes.error && Array.isArray(faqsRes.data)
         ? faqsRes.data.map((row) => ({
             id: row.id,
             questionAr: row.question_ar,
@@ -701,7 +856,7 @@ export async function fetchPublicCmsData(): Promise<RepositoryResult<CmsSnapshot
         : local.faqs;
 
     const mappedMedia: MediaAsset[] =
-      mediaRes.data && mediaRes.data.length > 0
+      !mediaRes.error && Array.isArray(mediaRes.data)
         ? mediaRes.data.map((row) => ({
             id: row.id,
             name: row.name,
@@ -781,7 +936,12 @@ export async function fetchAdminPrivateData(): Promise<{
     const [inqRes, admRes, logRes] = await Promise.all([
       client.from('inquiries').select('*').order('created_at', { ascending: false }),
       client.from('admin_profiles').select('*').order('created_at', { ascending: true }),
-      client.from('activity_logs').select('*').order('created_at', { ascending: false }).limit(100),
+      client
+        .from('activity_logs')
+        .select('*')
+        .not('entity_type', 'like', 'analytics_%')
+        .order('created_at', { ascending: false })
+        .limit(100),
     ]);
 
     if (inqRes.error) {
@@ -1030,16 +1190,7 @@ export async function savePageContent(
   content: PageContent,
   actor: { email: string; role: AdminRole }
 ): Promise<{ ok: boolean; error?: string }> {
-  const sanitizedContent: PageContent = {
-    ...content,
-    heroBackdropUrl: sanitizeSafeImageUrl(content.heroBackdropUrl || '') || DEFAULT_PAGE_CONTENT.heroBackdropUrl,
-    introImageUrl: sanitizeSafeImageUrl(content.introImageUrl || '') || DEFAULT_PAGE_CONTENT.introImageUrl,
-    approachBackdropUrl:
-      sanitizeSafeImageUrl(content.approachBackdropUrl || '') || DEFAULT_PAGE_CONTENT.approachBackdropUrl,
-    techShowcaseImageUrl:
-      sanitizeSafeImageUrl(content.techShowcaseImageUrl || '') || DEFAULT_PAGE_CONTENT.techShowcaseImageUrl,
-    ctaBackdropUrl: sanitizeSafeImageUrl(content.ctaBackdropUrl || '') || DEFAULT_PAGE_CONTENT.ctaBackdropUrl,
-  };
+  const sanitizedContent: PageContent = normalizeHeroAndFooterVisuals(content, DEFAULT_PAGE_CONTENT);
   const client = getSupabaseClient();
   if (client && isSupabaseConfigured()) {
     const nowIso = new Date().toISOString();
@@ -1062,6 +1213,7 @@ export async function savePageContent(
     local.content = sanitizedContent;
     writeLocalStore(local);
     notifyLiveCmsUpdate(local);
+    broadcastSupabaseCmsChange('page_contents');
     await recordActivityLog(
       actor.email,
       actor.role,

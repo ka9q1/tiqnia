@@ -48,6 +48,20 @@ export interface SiteSettings {
   updatedAt: string;
 }
 
+export type HeroVisualMode = '3d' | 'photo' | 'hybrid';
+export type FooterHeroMode = 'classic' | 'photo' | 'hybrid';
+export type HeroTextAlign = 'center' | 'start';
+export type FocalPointValue =
+  | 'left top'
+  | 'center top'
+  | 'right top'
+  | 'left center'
+  | 'center center'
+  | 'right center'
+  | 'left bottom'
+  | 'center bottom'
+  | 'right bottom';
+
 export interface PageContent {
   heroEyebrowAr: string;
   heroEyebrowEn: string;
@@ -95,7 +109,40 @@ export interface PageContent {
   ctaSubtitleEn: string;
   ctaButtonAr: string;
   ctaButtonEn: string;
+  /* Main Hero Visual Studio */
+  heroMode?: HeroVisualMode;
   heroBackdropUrl?: string;
+  heroBackdropOpacity?: number;
+  heroBackdropBrightness?: number;
+  heroBackdropContrast?: number;
+  heroBackdropBlur?: number;
+  heroOverlayOpacity?: number;
+  heroOverlayColor?: string;
+  heroFocalPoint?: FocalPointValue;
+  heroTextAlign?: HeroTextAlign;
+  hero3DOpacity?: number;
+  heroShow3D?: boolean;
+  heroShowEyebrow?: boolean;
+  heroShowHighlights?: boolean;
+  heroShowScrollCue?: boolean;
+  /* Independent Footer Hero Visual Studio */
+  footerHeroMode?: FooterHeroMode;
+  footerHeroImageUrl?: string;
+  footerHeroOpacity?: number;
+  footerHeroBrightness?: number;
+  footerHeroContrast?: number;
+  footerHeroBlur?: number;
+  footerHeroOverlayOpacity?: number;
+  footerHeroOverlayColor?: string;
+  footerHeroFocalPoint?: FocalPointValue;
+  footerHeroShowBanner?: boolean;
+  footerHeroTitleAr?: string;
+  footerHeroTitleEn?: string;
+  footerHeroSubtitleAr?: string;
+  footerHeroSubtitleEn?: string;
+  footerHeroCtaAr?: string;
+  footerHeroCtaEn?: string;
+  /* Other Section Images */
   introImageUrl?: string;
   approachBackdropUrl?: string;
   techShowcaseImageUrl?: string;

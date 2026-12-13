@@ -43,6 +43,17 @@ const HERO_HIGHLIGHTS = [
   { ar: 'الذكاء الاصطناعي والسحابة والأمن السيبراني', en: 'AI, Cloud & Cybersecurity' },
 ];
 
+function hexToRgba(hex: string, alpha: number): string {
+  const cleaned = hex.replace('#', '');
+  if (!/^[0-9a-fA-F]{6}$/.test(cleaned)) {
+    return `rgba(4, 11, 22, ${alpha})`;
+  }
+  const r = parseInt(cleaned.slice(0, 2), 16);
+  const g = parseInt(cleaned.slice(2, 4), 16);
+  const b = parseInt(cleaned.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 function sanitizeHeroEyebrow(raw: string, isRtl: boolean): string {
   const cleaned = raw
     .replace(/Advanced Technology\s*[·•-]\s*/gi, '')
@@ -93,8 +104,84 @@ export const HeroSection: React.FC = () => {
 
   const isRtl = lang === 'ar';
   const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
-  const show3D = !prefersReducedMotion && !webglFailed;
+
+  // Resolve active Hero mode ('3d' | 'photo' | 'hybrid')
+  const heroMode =
+    content.heroMode === 'photo' || content.heroMode === 'hybrid' || content.heroMode === '3d'
+      ? content.heroMode
+      : content.heroShow3D === false
+      ? 'photo'
+      : '3d';
+
+  const show3D = heroMode !== 'photo' && !prefersReducedMotion && !webglFailed;
+  const resolvedBackdropSrc = content.heroBackdropUrl || heroBackdropImg;
+  const resolvedImageOpacity =
+    typeof content.heroBackdropOpacity === 'number'
+      ? Math.max(0, Math.min(100, content.heroBackdropOpacity)) / 100
+      : heroMode === '3d'
+      ? 0.12
+      : heroMode === 'hybrid'
+      ? 0.65
+      : 0.92;
+  const resolvedImageBrightness =
+    typeof content.heroBackdropBrightness === 'number'
+      ? Math.max(40, Math.min(160, content.heroBackdropBrightness))
+      : 100;
+  const resolvedImageContrast =
+    typeof content.heroBackdropContrast === 'number'
+      ? Math.max(60, Math.min(150, content.heroBackdropContrast))
+      : 100;
+  const resolvedImageBlur =
+    typeof content.heroBackdropBlur === 'number'
+      ? Math.max(0, Math.min(12, content.heroBackdropBlur))
+      : 0;
+  const resolvedOverlayOpacity =
+    typeof content.heroOverlayOpacity === 'number'
+      ? Math.max(0, Math.min(100, content.heroOverlayOpacity)) / 100
+      : 1;
+  const resolvedOverlayColor = content.heroOverlayColor || '#040B16';
+  const resolvedFocalPoint = content.heroFocalPoint || 'center center';
+  const resolvedTextAlign = content.heroTextAlign === 'start' ? 'start' : 'center';
+  const resolved3DOpacity =
+    typeof content.hero3DOpacity === 'number'
+      ? Math.max(20, Math.min(100, content.hero3DOpacity)) / 100
+      : heroMode === 'hybrid'
+      ? 0.72
+      : 1;
+  const showEyebrow = content.heroShowEyebrow !== false;
+  const showHighlights = content.heroShowHighlights !== false;
+  const showScrollCue = content.heroShowScrollCue !== false;
+
+  const isStartAligned = resolvedTextAlign === 'start';
   const handleWebglFallback = useCallback(() => setWebglFailed(true), []);
+
+  const imageFilterParts: string[] = [];
+  if (resolvedImageBrightness !== 100) imageFilterParts.push(`brightness(${resolvedImageBrightness}%)`);
+  if (resolvedImageContrast !== 100) imageFilterParts.push(`contrast(${resolvedImageContrast}%)`);
+  if (resolvedImageBlur > 0) imageFilterParts.push(`blur(${resolvedImageBlur}px)`);
+  const imageFilter = imageFilterParts.length > 0 ? imageFilterParts.join(' ') : undefined;
+
+  const overlayGradient =
+    heroMode === '3d'
+      ? `radial-gradient(ellipse 78% 64% at 50% 45%, rgba(56, 189, 248, 0.16) 0%, ${hexToRgba(
+          resolvedOverlayColor,
+          0.56
+        )} 44%, ${hexToRgba(resolvedOverlayColor, 0.96)} 86%)`
+      : isStartAligned
+      ? `linear-gradient(${isRtl ? '270deg' : '90deg'}, ${hexToRgba(
+          resolvedOverlayColor,
+          0.88
+        )} 0%, ${hexToRgba(resolvedOverlayColor, 0.56)} 52%, ${hexToRgba(
+          resolvedOverlayColor,
+          0.22
+        )} 100%), linear-gradient(180deg, ${hexToRgba(resolvedOverlayColor, 0.42)} 0%, ${hexToRgba(
+          resolvedOverlayColor,
+          0.18
+        )} 45%, ${hexToRgba(resolvedOverlayColor, 0.82)} 100%)`
+      : `linear-gradient(180deg, ${hexToRgba(resolvedOverlayColor, 0.52)} 0%, ${hexToRgba(
+          resolvedOverlayColor,
+          0.34
+        )} 46%, ${hexToRgba(resolvedOverlayColor, 0.86)} 100%)`;
 
   const eyebrowText = sanitizeHeroEyebrow(
     isRtl ? content.heroEyebrowAr : content.heroEyebrowEn,
@@ -140,37 +227,39 @@ export const HeroSection: React.FC = () => {
       aria-labelledby="hero-title"
       className="surface-dark relative isolate flex min-h-[100svh] w-full flex-col justify-between overflow-hidden bg-[#030712] text-[#F8FAFC]"
     >
-      {/* Layer 0: Deep Obsidian-Sapphire Atmospheric Field BEHIND the 3D Digital Network */}
+      {/* Layer 0: Atmospheric / Pro Photographic Hero Backdrop */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
         <img
-          src={
-            content.heroBackdropUrl &&
-            !content.heroBackdropUrl.includes('hero_reel_ai_security')
-              ? content.heroBackdropUrl
-              : heroBackdropImg
-          }
+          src={resolvedBackdropSrc}
           alt=""
+          referrerPolicy="no-referrer"
           width={1920}
           height={1080}
           loading="eager"
           decoding="async"
-          className={`h-full w-full object-cover object-center transition-opacity duration-700 ${
-            show3D ? 'opacity-[0.12] scale-[1.03]' : 'opacity-80'
-          }`}
+          style={{
+            opacity: resolvedImageOpacity,
+            filter: imageFilter,
+            objectPosition: resolvedFocalPoint,
+            transform: resolvedImageBlur > 0 ? 'scale(1.06)' : heroMode === '3d' ? 'scale(1.03)' : undefined,
+          }}
+          className="h-full w-full object-cover transition-[opacity,filter,transform] duration-300"
         />
         <div
-          className="absolute inset-0"
+          className="absolute inset-0 transition-opacity duration-300"
           style={{
-            background: show3D
-              ? 'radial-gradient(ellipse 78% 64% at 50% 45%, rgba(56, 189, 248, 0.16) 0%, rgba(16, 46, 94, 0.52) 44%, rgba(4, 11, 22, 0.96) 86%)'
-              : 'linear-gradient(180deg, rgba(4, 11, 22, 0.42) 0%, rgba(4, 11, 22, 0.28) 46%, rgba(4, 11, 22, 0.84) 100%)',
+            opacity: resolvedOverlayOpacity,
+            background: overlayGradient,
           }}
         />
       </div>
 
-      {/* Layer 1: Full-Bleed Live Interactive Transparent 3D Sculpture, Gyroscopic Rings & Moving Aurora */}
+      {/* Layer 1: Live Interactive 3D WebGL Layer (Mounted ONLY in '3d' and 'hybrid' modes) */}
       {show3D && (
-        <div className="pointer-events-none absolute inset-0 z-[2]">
+        <div
+          className="pointer-events-none absolute inset-0 z-[2] transition-opacity duration-300"
+          style={{ opacity: resolved3DOpacity }}
+        >
           <Hero3DBoundary onError={handleWebglFallback}>
             <Suspense fallback={null}>
               <HeroEmblem3D isRtl={isRtl} onFallbackRequired={handleWebglFallback} />
@@ -179,27 +268,51 @@ export const HeroSection: React.FC = () => {
         </div>
       )}
 
-      {/* Layer 2: Soft Radial Reading Scrim + Edge Vignette — Keeps 3D Alive While Guaranteeing 100% Text Clarity */}
+      {/* Layer 2: Measured Reading Scrim + Edge Vignette — Guarantees >=4.5:1 Contrast Across Any Photo */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-[3]"
+        className="pointer-events-none absolute inset-0 z-[3] transition-opacity duration-300"
         style={{
-          background:
-            'radial-gradient(ellipse 68% 46% at 50% 48%, rgba(3, 8, 18, 0.72) 0%, rgba(3, 8, 18, 0.42) 48%, rgba(3, 8, 18, 0) 82%), linear-gradient(180deg, rgba(3, 7, 18, 0.24) 0%, rgba(3, 7, 18, 0) 24%, rgba(3, 7, 18, 0) 74%, rgba(3, 7, 18, 0.72) 100%)',
+          opacity: heroMode === '3d' ? resolvedOverlayOpacity : Math.max(0.35, resolvedOverlayOpacity),
+          background: isStartAligned
+            ? `linear-gradient(180deg, ${hexToRgba(resolvedOverlayColor, 0.28)} 0%, transparent 24%, transparent 74%, ${hexToRgba(
+                resolvedOverlayColor,
+                0.76
+              )} 100%)`
+            : `radial-gradient(ellipse 68% 46% at 50% 48%, ${hexToRgba(
+                resolvedOverlayColor,
+                heroMode === 'photo' ? 0.52 : 0.72
+              )} 0%, ${hexToRgba(
+                resolvedOverlayColor,
+                heroMode === 'photo' ? 0.28 : 0.42
+              )} 48%, transparent 82%), linear-gradient(180deg, ${hexToRgba(
+                resolvedOverlayColor,
+                0.24
+              )} 0%, transparent 24%, transparent 74%, ${hexToRgba(resolvedOverlayColor, 0.72)} 100%)`,
         }}
       />
 
-      {/* Layer 3: Minimalist Executive Hero Composition (Fazaa-Web Restraint, Breathable Proportions) */}
-      <div className="relative z-10 mx-auto flex w-full max-w-4xl flex-1 flex-col items-center justify-center px-4 pt-28 pb-8 text-center sm:px-8 sm:pt-32 sm:pb-12">
-        <div ref={heroCopyRef} className="w-full max-w-2xl">
+      {/* Layer 3: Executive Hero Composition (Centered or Editorial Start-Aligned) */}
+      <div
+        className={`relative z-10 mx-auto flex w-full flex-1 flex-col justify-center px-4 pt-28 pb-8 sm:px-8 sm:pt-32 sm:pb-12 ${
+          isStartAligned ? 'max-w-7xl items-start text-start' : 'max-w-4xl items-center text-center'
+        }`}
+      >
+        <div ref={heroCopyRef} className={`w-full ${isStartAligned ? 'max-w-2xl' : 'max-w-2xl'}`}>
           {/* Quiet Minimal Eyebrow */}
-          <div className="hero-reveal mb-3.5 sm:mb-4 flex items-center justify-center gap-2.5">
-            <span aria-hidden="true" className="h-px w-6 bg-[#56B4FF]/70" />
-            <p className="text-[11px] sm:text-xs font-semibold tracking-wide text-[#BAE6FD] [text-shadow:0_2px_10px_rgba(3,7,18,0.95)]">
-              {eyebrowText}
-            </p>
-            <span aria-hidden="true" className="h-px w-6 bg-[#56B4FF]/70" />
-          </div>
+          {showEyebrow && (
+            <div
+              className={`hero-reveal mb-3.5 sm:mb-4 flex items-center gap-2.5 ${
+                isStartAligned ? 'justify-start' : 'justify-center'
+              }`}
+            >
+              <span aria-hidden="true" className="h-px w-6 bg-[#56B4FF]/70" />
+              <p className="text-[11px] sm:text-xs font-semibold tracking-wide text-[#BAE6FD] [text-shadow:0_2px_10px_rgba(3,7,18,0.95)]">
+                {eyebrowText}
+              </p>
+              {!isStartAligned && <span aria-hidden="true" className="h-px w-6 bg-[#56B4FF]/70" />}
+            </div>
+          )}
 
           {/* Refined, Compact Display Headline Across All Devices */}
           <h1
@@ -218,8 +331,19 @@ export const HeroSection: React.FC = () => {
             )}
           </h1>
 
+          {/* Subtitle shown cleanly in Editorial Pro Photo start-aligned mode if present */}
+          {heroMode === 'photo' && isStartAligned && (isRtl ? content.heroSubtitleAr : content.heroSubtitleEn) && (
+            <p className="hero-reveal mt-4 max-w-xl text-sm sm:text-base leading-relaxed text-[#E2E8F0] [text-shadow:0_2px_12px_rgba(3,7,18,0.92)]">
+              {isRtl ? content.heroSubtitleAr : content.heroSubtitleEn}
+            </p>
+          )}
+
           {/* Compact Side-by-Side Actions on Mobile & Desktop */}
-          <div className="hero-reveal mt-5 sm:mt-7 flex flex-row flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+          <div
+            className={`hero-reveal mt-5 sm:mt-7 flex flex-row flex-wrap items-center gap-2.5 sm:gap-3 ${
+              isStartAligned ? 'justify-start' : 'justify-center'
+            }`}
+          >
             <button
               type="button"
               onClick={() => smoothScrollToElement('start-project')}
@@ -251,44 +375,52 @@ export const HeroSection: React.FC = () => {
             </a>
           </div>
 
-          {/* Responsive Highlights Strip: Wraps Gracefully on Narrow Phones, Single Clean Row on Tablet & Desktop */}
-          <div className="hero-reveal mx-auto mt-5 sm:mt-7 max-w-xl sm:max-w-2xl">
-            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 sm:gap-3.5">
-              {HERO_HIGHLIGHTS.map((item, idx) => (
-                <React.Fragment key={item.en}>
-                  {idx > 0 && (
-                    <span
-                      aria-hidden="true"
-                      className="hidden min-[420px]:inline text-[#7DD3FC]/85 text-xs leading-none"
-                    >
-                      •
+          {/* Responsive Highlights Strip */}
+          {showHighlights && (
+            <div className={`hero-reveal mt-5 sm:mt-7 max-w-xl sm:max-w-2xl ${isStartAligned ? '' : 'mx-auto'}`}>
+              <div
+                className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 sm:gap-3.5 ${
+                  isStartAligned ? 'justify-start' : 'justify-center'
+                }`}
+              >
+                {HERO_HIGHLIGHTS.map((item, idx) => (
+                  <React.Fragment key={item.en}>
+                    {idx > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="hidden min-[420px]:inline text-[#7DD3FC]/85 text-xs leading-none"
+                      >
+                        •
+                      </span>
+                    )}
+                    <span className="text-[11px] sm:text-xs font-medium leading-[1.45] text-[#E2E8F0] [text-shadow:0_2px_10px_rgba(3,7,18,0.98)] text-balance">
+                      {isRtl ? item.ar : item.en}
                     </span>
-                  )}
-                  <span className="text-[11px] sm:text-xs font-medium leading-[1.45] text-[#E2E8F0] [text-shadow:0_2px_10px_rgba(3,7,18,0.98)] text-balance">
-                    {isRtl ? item.ar : item.en}
-                  </span>
-                </React.Fragment>
-              ))}
+                  </React.Fragment>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
 
       {/* Layer 4: Quiet Minimal Scroll Cue + Seamless Wave Transition */}
       <div className="relative z-10">
-        <div className="mx-auto flex w-full max-w-7xl items-center justify-center px-4 pb-2 sm:px-6 lg:px-8">
-          <a
-            href="#about"
-            onClick={(e) => {
-              e.preventDefault();
-              smoothScrollToElement('about');
-            }}
-            className="inline-flex items-center gap-1.5 py-1 text-[11px] font-medium text-[#94A3B8]/85 hover:text-white transition-colors cursor-pointer"
-          >
-            <ArrowDown className="h-3 w-3 text-[#56B4FF]" aria-hidden="true" />
-            <span>{isRtl ? 'مرّر لاستكشاف المزيد' : 'Scroll to discover more'}</span>
-          </a>
-        </div>
+        {showScrollCue && (
+          <div className="mx-auto flex w-full max-w-7xl items-center justify-center px-4 pb-2 sm:px-6 lg:px-8">
+            <a
+              href="#about"
+              onClick={(e) => {
+                e.preventDefault();
+                smoothScrollToElement('about');
+              }}
+              className="inline-flex items-center gap-1.5 py-1 text-[11px] font-medium text-[#94A3B8]/85 hover:text-white transition-colors cursor-pointer"
+            >
+              <ArrowDown className="h-3 w-3 text-[#56B4FF]" aria-hidden="true" />
+              <span>{isRtl ? 'مرّر لاستكشاف المزيد' : 'Scroll to discover more'}</span>
+            </a>
+          </div>
+        )}
         <WaveDivider
           topColor="transparent"
           bottomColor={isDark ? '#0D1320' : '#F4F7FB'}

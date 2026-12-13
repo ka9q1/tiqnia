@@ -219,12 +219,50 @@ export const DEFAULT_PAGE_CONTENT: PageContent = {
     'Make your business accessible worldwide and stop letting working hours cap your growth. Contact us today to launch your website, online store, or integrated technical stack.',
   ctaButtonAr: 'ابدأ حضورك الرقمي معنا',
   ctaButtonEn: 'Start Your Digital Presence',
-  heroBackdropUrl: '/src/assets/images/hero_reel_ai_security_1796942331018.jpg',
+  /* Main Hero Visual Studio Defaults (preserves exact live 3D look until switched) */
+  heroMode: '3d',
+  heroBackdropUrl: '/src/assets/images/hero_studio_centerpiece_1796852141384.jpg',
+  heroBackdropOpacity: 12,
+  heroBackdropBrightness: 100,
+  heroBackdropContrast: 100,
+  heroBackdropBlur: 0,
+  heroOverlayOpacity: 100,
+  heroOverlayColor: '#040B16',
+  heroFocalPoint: 'center center',
+  heroTextAlign: 'center',
+  hero3DOpacity: 100,
+  heroShow3D: true,
+  heroShowEyebrow: true,
+  heroShowHighlights: true,
+  heroShowScrollCue: true,
+  /* Independent Footer Hero Visual Studio Defaults (preserves exact classic look until switched) */
+  footerHeroMode: 'classic',
+  footerHeroImageUrl: '/src/assets/images/footer_horizon_pro_1797135584882.jpg',
+  footerHeroOpacity: 72,
+  footerHeroBrightness: 95,
+  footerHeroContrast: 105,
+  footerHeroBlur: 0,
+  footerHeroOverlayOpacity: 70,
+  footerHeroOverlayColor: '#040E1A',
+  footerHeroFocalPoint: 'center center',
+  footerHeroShowBanner: false,
+  footerHeroTitleAr: 'شريكك التقني الموثوق نحو مستقبل رقمي متكامل',
+  footerHeroTitleEn: 'Your Trusted Technology Partner for a Resilient Digital Future',
+  footerHeroSubtitleAr:
+    'نبني معكم المواقع والأنظمة والبنية التحتية الذكية بأعلى معايير الجودة والاستدامة.',
+  footerHeroSubtitleEn:
+    'Engineering websites, enterprise platforms, and intelligent infrastructure built to scale.',
+  footerHeroCtaAr: 'ابدأ مشروعك الآن',
+  footerHeroCtaEn: 'Start Your Project',
+  /* Section Visuals */
   introImageUrl: '/src/assets/images/intro_workspace_arch_1796781054206.jpg',
   approachBackdropUrl: '/src/assets/images/service_network_datacenter_1796781054805.jpg',
   techShowcaseImageUrl: '/src/assets/images/digital_platform_showcase_1796945678659.jpg',
   ctaBackdropUrl: '/src/assets/images/cta_tech_horizon_1796781055521.jpg',
 };
+
+export const PRO_HERO_IMAGE_URL = '/src/assets/images/hero_executive_pro_1797135585290.jpg';
+export const PRO_FOOTER_HERO_IMAGE_URL = '/src/assets/images/footer_horizon_pro_1797135584882.jpg';
 
 // 8 verified core services directly published on Advanced Technology's official Facebook page
 export const DEFAULT_SERVICES: ServiceItem[] = [
@@ -841,6 +879,24 @@ export const DEFAULT_MEDIA_ASSETS: MediaAsset[] = [
     mimeType: 'image/jpeg',
     licenseNote: 'Official Advanced Technology Facebook Page Asset',
     createdAt: '2026-12-10T00:00:00.000Z',
+  },
+  {
+    id: 'med-hero-executive-pro',
+    name: 'صورة الهيرو الاحترافية — المقر التقني (Pro Hero)',
+    url: '/src/assets/images/hero_executive_pro_1797135585290.jpg',
+    category: 'hero',
+    mimeType: 'image/jpeg',
+    licenseNote: 'Advanced Technology Studio Hero Photography',
+    createdAt: '2026-12-12T00:00:00.000Z',
+  },
+  {
+    id: 'med-footer-horizon-pro',
+    name: 'صورة هيرو التذييل الاحترافية — الأفق المعماري (Footer Hero)',
+    url: '/src/assets/images/footer_horizon_pro_1797135584882.jpg',
+    category: 'footer',
+    mimeType: 'image/jpeg',
+    licenseNote: 'Advanced Technology Studio Footer Photography',
+    createdAt: '2026-12-12T00:00:00.000Z',
   },
   {
     id: 'med-digital-ecosystem',

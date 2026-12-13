@@ -234,13 +234,15 @@ export const AdminDashboardPage: React.FC = () => {
     }
 
     let es: EventSource | null = null;
-    try {
-      if (typeof EventSource !== 'undefined') {
-        es = new EventSource('/api/cms/events');
-        es.addEventListener('cms-update', onCmsUpdate);
+    if (!isSupabaseConfigured()) {
+      try {
+        if (typeof EventSource !== 'undefined') {
+          es = new EventSource('/api/cms/events');
+          es.addEventListener('cms-update', onCmsUpdate);
+        }
+      } catch {
+        // EventSource unavailable
       }
-    } catch {
-      // EventSource unavailable
     }
 
     const sbClient = isSupabaseConfigured() ? getSupabaseClient() : null;

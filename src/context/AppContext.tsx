@@ -3,7 +3,6 @@ import {
   DEFAULT_FAQS,
   DEFAULT_MEDIA_ASSETS,
   DEFAULT_PAGE_CONTENT,
-  DEFAULT_PROJECTS,
   DEFAULT_SEO_META,
   DEFAULT_SERVICES,
   DEFAULT_SITE_SETTINGS,
@@ -173,7 +172,7 @@ export function AppProvider({
     settings: DEFAULT_SITE_SETTINGS,
     content: DEFAULT_PAGE_CONTENT,
     services: DEFAULT_SERVICES,
-    projects: DEFAULT_PROJECTS,
+    projects: [],
     faqs: DEFAULT_FAQS,
     inquiries: [],
     media: DEFAULT_MEDIA_ASSETS,
@@ -222,15 +221,17 @@ export function AppProvider({
     }
 
     let eventSource: EventSource | null = null;
-    try {
-      if (typeof EventSource !== 'undefined') {
-        eventSource = new EventSource('/api/cms/events');
-        eventSource.addEventListener('cms-update', () => {
-          void refreshCms(true);
-        });
+    if (!isSupabaseConfigured()) {
+      try {
+        if (typeof EventSource !== 'undefined') {
+          eventSource = new EventSource('/api/cms/events');
+          eventSource.addEventListener('cms-update', () => {
+            void refreshCms(true);
+          });
+        }
+      } catch {
+        // EventSource unavailable
       }
-    } catch {
-      // EventSource unavailable
     }
 
     // Cross-device real-time sync via Supabase Realtime (Broadcast + Postgres Changes)
