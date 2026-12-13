@@ -15,6 +15,7 @@ import type {
   FaqItem,
   FocalPointValue,
   FooterHeroMode,
+  FooterLayout,
   GlobalThemeSettings,
   HeroMobileHeight,
   HeroTextAlign,
@@ -322,6 +323,11 @@ function normalizeHeroMobileHeight(raw: unknown, fallback: HeroMobileHeight = 'b
   return fallback;
 }
 
+function normalizeFooterLayout(raw: unknown, fallback: FooterLayout = 'vertical'): FooterLayout {
+  if (raw === 'vertical' || raw === 'horizontal') return raw;
+  return fallback;
+}
+
 export function normalizeHeroAndFooterVisuals(
   raw: Partial<PageContent> | undefined,
   defaults: PageContent = DEFAULT_PAGE_CONTENT
@@ -380,6 +386,7 @@ export function normalizeHeroAndFooterVisuals(
     heroShowScrollCue:
       typeof raw?.heroShowScrollCue === 'boolean' ? raw.heroShowScrollCue : defaults.heroShowScrollCue !== false,
     footerHeroMode,
+    footerLayout: normalizeFooterLayout(raw?.footerLayout, defaults.footerLayout || 'vertical'),
     footerHeroImageUrl,
     footerHeroMobileImageUrl,
     footerHeroOpacity: clampInt(raw?.footerHeroOpacity, 0, 100, defaults.footerHeroOpacity ?? 72),

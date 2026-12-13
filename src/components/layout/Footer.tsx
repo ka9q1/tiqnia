@@ -98,25 +98,11 @@ export const Footer: React.FC = () => {
     }
   };
 
+  const footerLayout = content.footerLayout === 'horizontal' ? 'horizontal' : 'vertical';
+  const isHorizontalFooter = footerLayout === 'horizontal';
+
   return (
-    <>
-      {/* Distinct Architectural Separation Band between page content and standalone Footer */}
-      <div
-        aria-hidden="true"
-        className="relative h-6 sm:h-8 w-full bg-[#EEF3F9] dark:bg-[#0F172A] border-y border-[#CBD5E1]/80 dark:border-white/10"
-      >
-        <div className="mx-auto flex h-full max-w-7xl items-center justify-center px-4">
-          <div className="h-[2px] w-24 rounded-full bg-gradient-to-r from-transparent via-[#1D72E8]/45 to-transparent dark:via-[#56B4FF]/45" />
-        </div>
-      </div>
-
-      <footer className="relative overflow-hidden border-t-2 border-[#38BDF8]/30 bg-[#020914] dark:bg-[#02050B] text-[#CBD5E1]">
-        {/* Crisp top luminous accent edge so Footer clearly reads as its own standalone section */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[2px] bg-gradient-to-r from-transparent via-[#56B4FF]/70 to-transparent"
-        />
-
+      <footer className="relative overflow-hidden bg-[#020914] dark:bg-[#02050B] text-[#CBD5E1]">
         {/* Backdrop Layer: Classic Subtle Horizon OR Independent Responsive Desktop/Mobile Pro Footer Hero */}
         {isHeroFooter ? (
           <>
@@ -178,10 +164,10 @@ export const Footer: React.FC = () => {
           </>
         )}
 
-        <div className="relative z-10 mx-auto max-w-7xl px-4 pt-7 pb-20 sm:px-6 sm:py-12 lg:px-8 lg:py-14">
-          {/* Optional Independent Footer Hero Banner — Compact & Desktop-Proportioned */}
+        <div className="relative z-10 mx-auto max-w-7xl px-5 pt-9 pb-20 sm:px-6 sm:py-12 lg:px-8 lg:py-14">
+          {/* Optional Independent Footer Hero Banner */}
           {showFooterBanner && (
-            <div className="mb-6 sm:mb-10 flex flex-wrap items-center justify-between gap-3.5 sm:gap-6 border-b border-white/15 pb-5 sm:pb-8">
+            <div className="mb-7 sm:mb-10 flex flex-wrap items-center justify-between gap-3.5 sm:gap-6 border-b border-white/15 pb-6 sm:pb-8">
               <div className="max-w-2xl space-y-1.5">
                 <h2 className="text-balance text-base sm:text-2xl lg:text-[1.75rem] font-extrabold leading-snug text-white [text-shadow:0_2px_16px_rgba(3,7,18,0.85)]">
                   {isRtl
@@ -214,80 +200,155 @@ export const Footer: React.FC = () => {
             </div>
           )}
 
-          {/* Clean Horizontal Footer Grid — No Duplicated Logo/Name */}
-          <div className="grid grid-cols-12 items-start gap-x-4 gap-y-5 sm:gap-8">
-            {/* Navigation Links — Horizontal Flow */}
-            <div className="col-span-5 sm:col-span-6 space-y-2.5 sm:space-y-3">
-              <h3 className="text-xs sm:text-sm font-bold text-white">
-                {isRtl ? 'روابط الموقع' : 'Navigation'}
-              </h3>
-              <ul className="flex flex-wrap items-center gap-x-3.5 gap-y-2 sm:gap-x-6 sm:gap-y-2.5 text-xs sm:text-sm">
-                {links.map((item) => (
-                  <li key={item.path}>
+          {/* Switchable Footer Orientation: Vertical (Default) OR Horizontal (Controlled Live from Admin) */}
+          {isHorizontalFooter ? (
+            <div className="grid grid-cols-12 items-start gap-x-4 gap-y-5 sm:gap-8">
+              {/* Navigation Links — Horizontal Flow */}
+              <div className="col-span-5 sm:col-span-6 space-y-2.5 sm:space-y-3">
+                <h3 className="text-xs sm:text-sm font-bold text-white">
+                  {isRtl ? 'روابط الموقع' : 'Navigation'}
+                </h3>
+                <ul className="flex flex-wrap items-center gap-x-3.5 gap-y-2 sm:gap-x-6 sm:gap-y-2.5 text-xs sm:text-sm">
+                  {links.map((item) => (
+                    <li key={item.path}>
+                      <a
+                        href={item.path}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          navigate(item.path);
+                        }}
+                        className="inline-flex items-center py-0.5 text-[#CBD5E1]/90 transition-colors hover:text-white whitespace-nowrap"
+                      >
+                        {isRtl ? item.labelAr : item.labelEn}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* Contact Info & Compact Action Buttons */}
+              <div className="col-span-7 sm:col-span-6 space-y-2.5 sm:space-y-3">
+                <h3 className="text-xs sm:text-sm font-bold text-white">
+                  {isRtl ? 'بيانات التواصل' : 'Contact Information'}
+                </h3>
+                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-y-1.5 sm:gap-x-6 sm:gap-y-2 text-xs sm:text-sm text-[#CBD5E1]/90">
+                  <p className="flex items-center gap-2">
+                    <MapPin className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#56B4FF] shrink-0" aria-hidden="true" />
+                    <span className="truncate">{isRtl ? settings.locationAr : settings.locationEn}</span>
+                  </p>
+                  <p className="flex items-center gap-2 min-w-0">
+                    <Mail className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#56B4FF] shrink-0" aria-hidden="true" />
                     <a
-                      href={item.path}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        navigate(item.path);
-                      }}
-                      className="inline-flex items-center py-0.5 text-[#CBD5E1]/90 transition-colors hover:text-white whitespace-nowrap"
+                      href={`mailto:${settings.email}`}
+                      className="hover:text-white transition-colors truncate text-[11px] sm:text-sm"
+                      title={settings.email}
                     >
-                      {isRtl ? item.labelAr : item.labelEn}
+                      {settings.email}
                     </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
+                  </p>
+                  {settings.phone && (
+                    <p className="text-xs sm:text-sm font-mono-tabular text-[#E2E8F0]">{settings.phone}</p>
+                  )}
+                </div>
 
-            {/* Contact Info & Compact Action Buttons */}
-            <div className="col-span-7 sm:col-span-6 space-y-2.5 sm:space-y-3">
-              <h3 className="text-xs sm:text-sm font-bold text-white">
-                {isRtl ? 'بيانات التواصل' : 'Contact Information'}
-              </h3>
-              <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-y-1.5 sm:gap-x-6 sm:gap-y-2 text-xs sm:text-sm text-[#CBD5E1]/90">
-                <p className="flex items-center gap-2">
-                  <MapPin className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#56B4FF] shrink-0" aria-hidden="true" />
-                  <span className="truncate">{isRtl ? settings.locationAr : settings.locationEn}</span>
-                </p>
-                <p className="flex items-center gap-2 min-w-0">
-                  <Mail className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#56B4FF] shrink-0" aria-hidden="true" />
-                  <a
-                    href={`mailto:${settings.email}`}
-                    className="hover:text-white transition-colors truncate text-[11px] sm:text-sm"
-                    title={settings.email}
+                <div className="pt-1 flex flex-wrap items-center gap-2">
+                  {settings.facebookUrl && (
+                    <a
+                      href={settings.facebookUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-8 sm:h-9 items-center justify-center gap-1.5 rounded-lg border border-[#56B4FF]/30 bg-[#56B4FF]/10 px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold text-[#7DD3FC] hover:border-[#56B4FF]/60 hover:bg-[#56B4FF]/20 hover:text-white transition-colors whitespace-nowrap"
+                    >
+                      <span>{isRtl ? 'صفحة Facebook' : 'Facebook Page'}</span>
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={toggleLang}
+                    className="inline-flex h-8 sm:h-9 items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.05] px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold text-[#E2E8F0] hover:border-white/30 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    {settings.email}
-                  </a>
-                </p>
-                {settings.phone && (
-                  <p className="text-xs sm:text-sm font-mono-tabular text-[#E2E8F0]">{settings.phone}</p>
-                )}
-              </div>
-
-              <div className="pt-1 flex flex-wrap items-center gap-2">
-                {settings.facebookUrl && (
-                  <a
-                    href={settings.facebookUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex h-8 sm:h-9 items-center justify-center gap-1.5 rounded-lg border border-[#56B4FF]/30 bg-[#56B4FF]/10 px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold text-[#7DD3FC] hover:border-[#56B4FF]/60 hover:bg-[#56B4FF]/20 hover:text-white transition-colors whitespace-nowrap"
-                  >
-                    <span>{isRtl ? 'صفحة Facebook' : 'Facebook Page'}</span>
-                  </a>
-                )}
-                <button
-                  type="button"
-                  onClick={toggleLang}
-                  className="inline-flex h-8 sm:h-9 items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.05] px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold text-[#E2E8F0] hover:border-white/30 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <Globe className="h-3.5 w-3.5 text-[#56B4FF]" aria-hidden="true" />
-                  <span>{isRtl ? 'English' : 'العربية'}</span>
-                </button>
+                    <Globe className="h-3.5 w-3.5 text-[#56B4FF]" aria-hidden="true" />
+                    <span>{isRtl ? 'English' : 'العربية'}</span>
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-8 md:grid-cols-2 md:gap-12">
+              {/* Navigation Links — Classic Vertical Stack (No Duplicated Logo/Name) */}
+              <div className="space-y-3">
+                <h3 className="text-sm font-semibold text-white">
+                  {isRtl ? 'روابط الموقع' : 'Navigation'}
+                </h3>
+                <ul className="space-y-2.5 text-sm">
+                  {links.map((item) => (
+                    <li key={item.path}>
+                      <a
+                        href={item.path}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          navigate(item.path);
+                        }}
+                        className="text-[#CBD5E1]/85 transition-colors hover:text-white"
+                      >
+                        {isRtl ? item.labelAr : item.labelEn}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
 
-          <div className="mt-5 sm:mt-8 flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-4 border-t border-white/12 pt-4 sm:pt-5 text-center sm:text-start text-[11px] sm:text-xs text-[#94A3B8]">
+              {/* Contact Info — Classic Vertical Stack */}
+              <div className="space-y-3">
+                <h3 className="text-sm font-semibold text-white">
+                  {isRtl ? 'بيانات التواصل' : 'Contact Information'}
+                </h3>
+                <div className="space-y-2.5 text-sm text-[#CBD5E1]/85">
+                  <p className="flex items-center gap-2.5">
+                    <MapPin className="h-4 w-4 text-[#56B4FF] shrink-0" aria-hidden="true" />
+                    <span>{isRtl ? settings.locationAr : settings.locationEn}</span>
+                  </p>
+                  <p className="flex items-center gap-2.5">
+                    <Mail className="h-4 w-4 text-[#56B4FF] shrink-0" aria-hidden="true" />
+                    <a
+                      href={`mailto:${settings.email}`}
+                      className="hover:text-white transition-colors break-all"
+                    >
+                      {settings.email}
+                    </a>
+                  </p>
+                  {settings.phone && (
+                    <p className="text-sm font-mono-tabular text-[#E2E8F0]">{settings.phone}</p>
+                  )}
+                  {settings.facebookUrl && (
+                    <p>
+                      <a
+                        href={settings.facebookUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-[#56B4FF] hover:underline"
+                      >
+                        {isRtl ? 'الصفحة الرسمية على Facebook' : 'Official Facebook Page'}
+                      </a>
+                    </p>
+                  )}
+                </div>
+
+                <div className="pt-3 flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={toggleLang}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-[#E2E8F0] hover:border-white/30 hover:text-white transition-colors cursor-pointer"
+                  >
+                    <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{isRtl ? 'English' : 'العربية'}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="mt-7 sm:mt-10 flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-4 border-t border-white/12 pt-5 sm:pt-6 text-center sm:text-start text-[11px] sm:text-xs text-[#94A3B8]">
             <p>
               © {new Date().getFullYear()}{' '}
               {isRtl ? settings.companyNameAr : settings.companyNameEn}.{' '}
@@ -301,6 +362,5 @@ export const Footer: React.FC = () => {
           </div>
         </div>
       </footer>
-    </>
   );
 };

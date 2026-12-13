@@ -240,6 +240,7 @@ export const DEFAULT_PAGE_CONTENT: PageContent = {
   heroShowScrollCue: true,
   /* Independent Footer Hero Visual Studio Defaults (preserves exact classic look until switched) */
   footerHeroMode: 'classic',
+  footerLayout: 'vertical',
   footerHeroImageUrl: '/src/assets/images/footer_horizon_pro_1797135584882.jpg',
   footerHeroMobileImageUrl: '/src/assets/images/footer_horizon_mobile_1797138651331.jpg',
   footerHeroOpacity: 72,

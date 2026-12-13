@@ -29,6 +29,7 @@ import type {
   AdminRole,
   FocalPointValue,
   FooterHeroMode,
+  FooterLayout,
   HeroMobileHeight,
   HeroTextAlign,
   HeroVisualMode,
@@ -279,6 +280,7 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
     draft.footerHeroMode === 'photo' || draft.footerHeroMode === 'hybrid'
       ? draft.footerHeroMode
       : 'classic';
+  const footerLayout: FooterLayout = draft.footerLayout === 'horizontal' ? 'horizontal' : 'vertical';
   const footerDesktopImgUrl = draft.footerHeroImageUrl || PRO_FOOTER_HERO_IMAGE_URL;
   const footerMobileImgUrl = draft.footerHeroMobileImageUrl || PRO_FOOTER_HERO_MOBILE_IMAGE_URL;
   const activeFooterImgUrl = footerDevice === 'mobile' ? footerMobileImgUrl : footerDesktopImgUrl;
@@ -1125,6 +1127,44 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
           })}
         </div>
 
+        {/* Footer Orientation Toggle (Vertical vs Horizontal — Live Instant Sync) */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-[#F8FAFC] dark:bg-[#111A2B] px-4 py-3">
+          <div className="space-y-0.5">
+            <p className="text-xs font-bold text-[#0F172A] dark:text-white">
+              {isRtl ? 'اتجاه وتخطيط التذييل (طولي / عرضي)' : 'Footer Layout Orientation'}
+            </p>
+            <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+              {isRtl
+                ? 'اختر عرض روابط وبيانات التذييل بشكل طولي متتالي أو عرضي متجاور — يتحدث فورياً على الموقع.'
+                : 'Switch between classic vertical stacking or compact side-by-side horizontal layout live.'}
+            </p>
+          </div>
+          <div className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] dark:border-white/[0.1] bg-white dark:bg-[#0B1220] p-1">
+            <button
+              type="button"
+              onClick={() => applyImmediate({ footerLayout: 'vertical' })}
+              className={`inline-flex h-8 items-center justify-center rounded-md px-3.5 text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                footerLayout === 'vertical'
+                  ? 'bg-[#1D72E8] text-white'
+                  : 'text-[#475569] dark:text-[#CBD5E1] hover:text-[#0F172A] dark:hover:text-white'
+              }`}
+            >
+              {isRtl ? 'طولي (عمودي)' : 'Vertical'}
+            </button>
+            <button
+              type="button"
+              onClick={() => applyImmediate({ footerLayout: 'horizontal' })}
+              className={`inline-flex h-8 items-center justify-center rounded-md px-3.5 text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                footerLayout === 'horizontal'
+                  ? 'bg-[#1D72E8] text-white'
+                  : 'text-[#475569] dark:text-[#CBD5E1] hover:text-[#0F172A] dark:hover:text-white'
+              }`}
+            >
+              {isRtl ? 'عرضي (أفقي)' : 'Horizontal'}
+            </button>
+          </div>
+        </div>
+
         {/* Footer Live Preview + Controls */}
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
           {/* Left: Desktop/Mobile Live Footer Preview + Curated Gallery + Upload */}
@@ -1165,7 +1205,9 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
               <div
                 className={`relative overflow-hidden bg-[#020914] text-[#CBD5E1] flex flex-col justify-between transition-all duration-300 ${
                   footerDevice === 'mobile'
-                    ? 'w-[275px] min-h-[235px] rounded-[20px] border-2 border-[#334155] p-3.5 shadow-xl'
+                    ? footerLayout === 'vertical'
+                      ? 'w-[255px] min-h-[300px] rounded-[20px] border-2 border-[#334155] p-4 shadow-xl'
+                      : 'w-[275px] min-h-[215px] rounded-[20px] border-2 border-[#334155] p-3.5 shadow-xl'
                     : 'w-full min-h-[210px] rounded-xl border border-[#DFE7F1] dark:border-white/[0.12] p-5'
                 }`}
               >
@@ -1215,32 +1257,55 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                     </div>
                   )}
 
-                  <div className="grid grid-cols-12 gap-2.5 text-[9.5px]">
-                    <div className="col-span-5 space-y-1">
-                      <p className="font-semibold text-white">{isRtl ? 'روابط الموقع' : 'Navigation'}</p>
-                      <p className="text-[#CBD5E1]/85 leading-relaxed">
-                        {isRtl ? 'الرئيسية · من نحن · الخدمات · المشاريع · تواصل معنا' : 'Home · About · Services · Projects · Contact'}
-                      </p>
-                    </div>
-                    <div className="col-span-7 space-y-1">
-                      <p className="font-semibold text-white">{isRtl ? 'بيانات التواصل' : 'Contact'}</p>
-                      <p className="text-[#CBD5E1]/85 truncate">advancedtechnology7710@gmail.com</p>
-                      <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                        <span className="inline-block rounded-md border border-[#56B4FF]/35 bg-[#56B4FF]/15 px-1.5 py-0.5 text-[8.5px] font-semibold text-[#7DD3FC]">
-                          {isRtl ? 'صفحة Facebook' : 'Facebook'}
-                        </span>
-                        <span className="inline-block rounded-md border border-white/20 bg-white/10 px-1.5 py-0.5 text-[8.5px] font-semibold text-white">
-                          {isRtl ? 'English' : 'العربية'}
-                        </span>
+                  {footerLayout === 'horizontal' ? (
+                    <div className="grid grid-cols-12 gap-2.5 text-[9.5px]">
+                      <div className="col-span-5 space-y-1">
+                        <p className="font-semibold text-white">{isRtl ? 'روابط الموقع' : 'Navigation'}</p>
+                        <p className="text-[#CBD5E1]/85 leading-relaxed">
+                          {isRtl ? 'الرئيسية · من نحن · الخدمات · المشاريع · تواصل معنا' : 'Home · About · Services · Projects · Contact'}
+                        </p>
+                      </div>
+                      <div className="col-span-7 space-y-1">
+                        <p className="font-semibold text-white">{isRtl ? 'بيانات التواصل' : 'Contact'}</p>
+                        <p className="text-[#CBD5E1]/85 truncate">advancedtechnology7710@gmail.com</p>
+                        <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                          <span className="inline-block rounded-md border border-[#56B4FF]/35 bg-[#56B4FF]/15 px-1.5 py-0.5 text-[8.5px] font-semibold text-[#7DD3FC]">
+                            {isRtl ? 'صفحة Facebook' : 'Facebook'}
+                          </span>
+                          <span className="inline-block rounded-md border border-white/20 bg-white/10 px-1.5 py-0.5 text-[8.5px] font-semibold text-white">
+                            {isRtl ? 'English' : 'العربية'}
+                          </span>
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  ) : (
+                    <div
+                      className={`grid gap-3 text-[9.5px] ${
+                        footerDevice === 'mobile' ? 'grid-cols-1' : 'grid-cols-2'
+                      }`}
+                    >
+                      <div className="space-y-1">
+                        <p className="font-semibold text-white">{isRtl ? 'روابط الموقع' : 'Navigation'}</p>
+                        <div className="space-y-0.5 text-[#CBD5E1]/85">
+                          <p>{isRtl ? 'الرئيسية' : 'Home'}</p>
+                          <p>{isRtl ? 'من نحن · الخدمات' : 'About · Services'}</p>
+                          <p>{isRtl ? 'المشاريع · تواصل معنا' : 'Projects · Contact'}</p>
+                        </div>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="font-semibold text-white">{isRtl ? 'بيانات التواصل' : 'Contact'}</p>
+                        <p className="text-[#CBD5E1]/85">{isRtl ? 'صنعاء، اليمن' : "Sana'a, Yemen"}</p>
+                        <p className="text-[#CBD5E1]/85 truncate">advancedtechnology7710@gmail.com</p>
+                        <p className="text-[#56B4FF] text-[8.5px]">{isRtl ? 'الصفحة الرسمية على Facebook' : 'Official Facebook Page'}</p>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div className="relative z-10 mt-4 flex items-center justify-between border-t border-white/15 pt-2.5 text-[10px] text-[#94A3B8]">
                   <span>© {new Date().getFullYear()} {isRtl ? 'تقنية متقدمة' : 'AT'}</span>
                   <span className="text-[#38BDF8] font-semibold">
-                    {footerDevice === 'mobile' ? '9:16' : '16:9'}
+                    {footerLayout === 'vertical' ? (isRtl ? 'طولي' : 'Vertical') : isRtl ? 'عرضي' : 'Horizontal'} · {footerDevice === 'mobile' ? '9:16' : '16:9'}
                   </span>
                 </div>
               </div>

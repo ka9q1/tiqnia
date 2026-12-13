@@ -1042,7 +1042,7 @@ export const HomeSections: React.FC = () => {
       {vis?.startProject !== false && (
       <section
         id="start-project"
-        className="scroll-mt-24 relative overflow-hidden bg-[#07182E] dark:bg-[#081222] pt-14 pb-16 sm:py-20 lg:py-28 text-white border-b border-[#56B4FF]/20"
+        className="scroll-mt-24 relative overflow-hidden bg-[#07182E] dark:bg-[#081222] pt-14 pb-16 sm:py-20 lg:py-28 text-white"
       >
         <SafeImage
           src={content.ctaBackdropUrl || '/src/assets/images/cta_tech_horizon_1796781055521.jpg'}
@@ -1389,6 +1389,28 @@ export const HomeSections: React.FC = () => {
           </div>
         </div>
       </section>
+      )}
+
+      {/* Matching Section Wave Transition + Airy Space + Opening Footer Wave (Same Rhythm as Upper Sections) */}
+      {vis?.startProject !== false && (
+        <>
+          <WaveDivider
+            topColor={isDark ? '#081222' : '#07182E'}
+            bottomColor={isDark ? '#0B111C' : '#F4F7FB'}
+            accentColor="#38BDF8"
+            flip={isRtl}
+          />
+          <div
+            aria-hidden="true"
+            className="h-10 sm:h-16 w-full bg-[#F4F7FB] dark:bg-[#0B111C]"
+          />
+          <WaveDivider
+            topColor={isDark ? '#0B111C' : '#F4F7FB'}
+            bottomColor={isDark ? '#02050B' : '#020914'}
+            accentColor="#38BDF8"
+            flip={!isRtl}
+          />
+        </>
       )}
     </div>
   );

@@ -50,6 +50,7 @@ export interface SiteSettings {
 
 export type HeroVisualMode = '3d' | 'photo' | 'hybrid';
 export type FooterHeroMode = 'classic' | 'photo' | 'hybrid';
+export type FooterLayout = 'vertical' | 'horizontal';
 export type HeroTextAlign = 'center' | 'start';
 export type HeroMobileHeight = 'full' | 'balanced' | 'compact';
 export type FocalPointValue =
@@ -131,6 +132,7 @@ export interface PageContent {
   heroShowScrollCue?: boolean;
   /* Independent Footer Hero Visual Studio */
   footerHeroMode?: FooterHeroMode;
+  footerLayout?: FooterLayout;
   footerHeroImageUrl?: string;
   footerHeroMobileImageUrl?: string;
   footerHeroOpacity?: number;
