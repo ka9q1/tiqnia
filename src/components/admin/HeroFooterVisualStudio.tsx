@@ -1107,9 +1107,9 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
 
             <div className="flex items-center justify-center rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-[#F1F5F9] dark:bg-[#080E1A] p-3">
               <div
-                className={`relative overflow-hidden bg-[#040E1A] text-[#CBD5E1] flex flex-col justify-between transition-all duration-300 ${
+                className={`relative overflow-hidden bg-[#020914] text-[#CBD5E1] flex flex-col justify-between transition-all duration-300 ${
                   footerDevice === 'mobile'
-                    ? 'w-[250px] min-h-[340px] rounded-[26px] border-2 border-[#334155] p-4 shadow-xl'
+                    ? 'w-[275px] min-h-[235px] rounded-[20px] border-2 border-[#334155] p-3.5 shadow-xl'
                     : 'w-full min-h-[210px] rounded-xl border border-[#DFE7F1] dark:border-white/[0.12] p-5'
                 }`}
               >
@@ -1142,47 +1142,69 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                   }}
                 />
 
-                <div className="relative z-10 space-y-4">
+                <div className="relative z-10 space-y-3">
                   {footerShowBanner && (
-                    <div
-                      className={`flex gap-2.5 border-b border-white/15 pb-3 ${
-                        footerDevice === 'mobile' ? 'flex-col items-start' : 'flex-wrap items-center justify-between'
-                      }`}
-                    >
-                      <div className="space-y-1 max-w-sm">
-                        <p className="text-xs font-extrabold text-white line-clamp-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-2.5">
+                      <div className="space-y-0.5 max-w-sm">
+                        <p className="text-[11px] font-extrabold text-white line-clamp-1">
                           {isRtl ? draft.footerHeroTitleAr : draft.footerHeroTitleEn}
                         </p>
-                        <p className="text-[10px] text-[#E2E8F0] line-clamp-2">
+                        <p className="text-[9.5px] text-[#E2E8F0] line-clamp-1">
                           {isRtl ? draft.footerHeroSubtitleAr : draft.footerHeroSubtitleEn}
                         </p>
                       </div>
-                      <span className="rounded-lg bg-[#1D72E8] px-3 py-1 text-[10px] font-bold text-white whitespace-nowrap">
+                      <span className="rounded-lg bg-[#1D72E8] px-2.5 py-1 text-[9.5px] font-bold text-white whitespace-nowrap">
                         {isRtl ? draft.footerHeroCtaAr : draft.footerHeroCtaEn}
                       </span>
                     </div>
                   )}
 
-                  <div
-                    className={`grid gap-3 text-[10px] ${
-                      footerDevice === 'mobile' ? 'grid-cols-1' : 'grid-cols-3'
-                    }`}
-                  >
-                    <div className="space-y-1">
-                      <p className="font-bold text-white">{isRtl ? 'تقنية متقدمة' : 'Advanced Technology'}</p>
-                      <p className="text-[#CBD5E1]/85 line-clamp-2">
-                        {isRtl ? 'مواقع ومتاجر · أنظمة وشبكات · ذكاء اصطناعي' : 'Websites · Systems · AI'}
-                      </p>
+                  {footerDevice === 'mobile' ? (
+                    <div className="space-y-2.5 text-[9.5px]">
+                      <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
+                        <div className="min-w-0">
+                          <p className="font-bold text-white truncate">{isRtl ? 'تقنية متقدمة' : 'Advanced Technology'}</p>
+                          <p className="text-[9px] text-[#CBD5E1]/80 truncate">
+                            {isRtl ? 'تقنية اليوم… تصنع نجاح الغد' : "Today's Technology"}
+                          </p>
+                        </div>
+                        <span className="rounded-md border border-white/20 bg-white/10 px-2 py-0.5 text-[9px] font-semibold text-white whitespace-nowrap">
+                          {isRtl ? 'English' : 'العربية'}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-12 gap-2">
+                        <div className="col-span-5 space-y-0.5">
+                          <p className="font-semibold text-white">{isRtl ? 'روابط الموقع' : 'Navigation'}</p>
+                          <p className="text-[#CBD5E1]/85">{isRtl ? 'الرئيسية' : 'Home'}</p>
+                          <p className="text-[#CBD5E1]/85">{isRtl ? 'الخدمات · المشاريع' : 'Services · Work'}</p>
+                        </div>
+                        <div className="col-span-7 space-y-1">
+                          <p className="font-semibold text-white">{isRtl ? 'بيانات التواصل' : 'Contact'}</p>
+                          <p className="text-[#CBD5E1]/85 truncate">advancedtechnology7710@gmail.com</p>
+                          <span className="inline-block rounded-md border border-[#56B4FF]/35 bg-[#56B4FF]/15 px-2 py-0.5 text-[8.5px] font-semibold text-[#7DD3FC]">
+                            {isRtl ? 'صفحة Facebook' : 'Facebook'}
+                          </span>
+                        </div>
+                      </div>
                     </div>
-                    <div className="space-y-1">
-                      <p className="font-semibold text-white">{isRtl ? 'روابط الموقع' : 'Navigation'}</p>
-                      <p className="text-[#CBD5E1]/85">{isRtl ? 'الرئيسية · الخدمات · المشاريع' : 'Home · Services · Projects'}</p>
+                  ) : (
+                    <div className="grid grid-cols-3 gap-3 text-[10px]">
+                      <div className="space-y-1">
+                        <p className="font-bold text-white">{isRtl ? 'تقنية متقدمة' : 'Advanced Technology'}</p>
+                        <p className="text-[#CBD5E1]/85 line-clamp-2">
+                          {isRtl ? 'مواقع ومتاجر · أنظمة وشبكات · ذكاء اصطناعي' : 'Websites · Systems · AI'}
+                        </p>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="font-semibold text-white">{isRtl ? 'روابط الموقع' : 'Navigation'}</p>
+                        <p className="text-[#CBD5E1]/85">{isRtl ? 'الرئيسية · الخدمات · المشاريع' : 'Home · Services · Projects'}</p>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="font-semibold text-white">{isRtl ? 'بيانات التواصل' : 'Contact'}</p>
+                        <p className="text-[#CBD5E1]/85 truncate">advancedtechnology7710@gmail.com</p>
+                      </div>
                     </div>
-                    <div className="space-y-1">
-                      <p className="font-semibold text-white">{isRtl ? 'بيانات التواصل' : 'Contact'}</p>
-                      <p className="text-[#CBD5E1]/85 truncate">advancedtechnology7710@gmail.com</p>
-                    </div>
-                  </div>
+                  )}
                 </div>
 
                 <div className="relative z-10 mt-4 flex items-center justify-between border-t border-white/15 pt-2.5 text-[10px] text-[#94A3B8]">

@@ -1042,7 +1042,7 @@ export const HomeSections: React.FC = () => {
       {vis?.startProject !== false && (
       <section
         id="start-project"
-        className="scroll-mt-24 relative overflow-hidden bg-[#040E1A] dark:bg-[#050911] py-14 sm:py-20 lg:py-28 text-white"
+        className="scroll-mt-24 relative overflow-hidden bg-[#07182E] dark:bg-[#081222] pt-14 pb-16 sm:py-20 lg:py-28 text-white border-b border-[#56B4FF]/20"
       >
         <SafeImage
           src={content.ctaBackdropUrl || '/src/assets/images/cta_tech_horizon_1796781055521.jpg'}
@@ -1051,11 +1051,11 @@ export const HomeSections: React.FC = () => {
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#040E1A]/90 via-[#040E1A]/84 to-[#040E1A] dark:from-[#050911]/92 dark:via-[#050911]/84 dark:to-[#050911]"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#07182E]/90 via-[#07182E]/84 to-[#07182E] dark:from-[#081222]/92 dark:via-[#081222]/84 dark:to-[#081222]"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(ellipse_70%_50%_at_50%_0%,rgba(29,114,232,0.16),transparent_72%)]"
+          className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(ellipse_70%_50%_at_50%_0%,rgba(29,114,232,0.18),transparent_72%)]"
         />
         <TechPattern variant="rack-topology" tone="dark" intensity="standard" mask="corners" />
 
