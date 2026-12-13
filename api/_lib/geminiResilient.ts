@@ -111,56 +111,48 @@ export async function generateContentWithFailover(
     fallbackModel?: string;
   }
 ): Promise<{ response: GenerateContentResponse; modelUsed: string }> {
-  const primaryModel = params.model || 'gemini-4-hydrogen';
+  const primaryModel = params.model || 'gemini-3.5-flash-lite';
   const fallbackModel = params.fallbackModel || 'gemini-3.5-flash-lite';
   const baseRequest = { ...params };
   delete (baseRequest as { fallbackModel?: string }).fallbackModel;
 
-  const stripThinkingForFallback = (
+  const sanitizeConfigForModel = (
+    modelName: string,
     cfg: Parameters<GoogleGenAI['models']['generateContent']>[0]['config']
   ) => {
     if (!cfg || typeof cfg !== 'object') return cfg;
-    const copy = { ...cfg } as Record<string, unknown>;
-    delete copy.thinkingConfig;
-    return copy as Parameters<GoogleGenAI['models']['generateContent']>[0]['config'];
+    if (modelName === 'gemini-3.5-flash-lite') {
+      const copy = { ...cfg } as Record<string, unknown>;
+      delete copy.thinkingConfig;
+      return copy as Parameters<GoogleGenAI['models']['generateContent']>[0]['config'];
+    }
+    return cfg;
   };
 
-  // Attempt 1: Primary flagship model (gemini-4-hydrogen)
-  try {
-    const response = await ai.models.generateContent({
-      ...baseRequest,
-      model: primaryModel,
-    });
-    return { response, modelUsed: primaryModel };
-  } catch (firstErr) {
-    const info = extractGeminiErrorInfo(firstErr);
-    if (!info.isTransient || !fallbackModel || fallbackModel === primaryModel) {
-      throw firstErr;
+  const modelsToTry =
+    primaryModel !== fallbackModel
+      ? [primaryModel, fallbackModel, fallbackModel]
+      : [primaryModel, primaryModel, primaryModel];
+
+  let lastErr: unknown;
+  for (let i = 0; i < modelsToTry.length; i += 1) {
+    const modelName = modelsToTry[i];
+    try {
+      const response = await ai.models.generateContent({
+        ...baseRequest,
+        model: modelName,
+        config: sanitizeConfigForModel(modelName, baseRequest.config),
+      });
+      return { response, modelUsed: modelName };
+    } catch (err) {
+      lastErr = err;
+      const info = extractGeminiErrorInfo(err);
+      if (!info.isTransient || i + 1 >= modelsToTry.length) {
+        throw err;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 300 * (i + 1)));
     }
   }
 
-  // Attempt 2: Immediate failover after brief 300ms backoff to fast high-availability model (gemini-3.5-flash-lite)
-  await new Promise((resolve) => setTimeout(resolve, 300));
-  try {
-    const response = await ai.models.generateContent({
-      ...baseRequest,
-      model: fallbackModel,
-      config: stripThinkingForFallback(baseRequest.config),
-    });
-    return { response, modelUsed: fallbackModel };
-  } catch (secondErr) {
-    const info2 = extractGeminiErrorInfo(secondErr);
-    if (!info2.isTransient) {
-      throw secondErr;
-    }
-  }
-
-  // Attempt 3: Final retry on fallback model after 550ms backoff
-  await new Promise((resolve) => setTimeout(resolve, 550));
-  const response = await ai.models.generateContent({
-    ...baseRequest,
-    model: fallbackModel,
-    config: stripThinkingForFallback(baseRequest.config),
-  });
-  return { response, modelUsed: fallbackModel };
+  throw lastErr;
 }

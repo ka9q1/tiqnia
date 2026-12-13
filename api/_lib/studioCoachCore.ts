@@ -1,4 +1,4 @@
-import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import { GoogleGenAI, Type } from '@google/genai';
 import { formatFriendlyGeminiError, generateContentWithFailover } from './geminiResilient.js';
 
 export type StudioCoachScope = 'hero' | 'footer';
@@ -298,11 +298,10 @@ Return optimalPatch and 3 one-click suggestions.`;
 
   try {
     const { response } = await generateContentWithFailover(ai, {
-      model: 'gemini-4-hydrogen',
+      model: 'gemini-3.5-flash-lite',
       fallbackModel: 'gemini-3.5-flash-lite',
       contents: userPrompt,
       config: {
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
         systemInstruction,
         responseMimeType: 'application/json',
         responseSchema: {

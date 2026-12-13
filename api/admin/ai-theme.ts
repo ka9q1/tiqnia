@@ -186,7 +186,7 @@ STRICT ACCESSIBILITY & DESIGN RULES:
 
   try {
     const { response } = await generateContentWithFailover(ai, {
-      model: 'gemini-4-hydrogen',
+      model: 'gemini-3.5-flash-lite',
       fallbackModel: 'gemini-3.5-flash-lite',
       contents: [
         {

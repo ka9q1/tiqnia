@@ -1643,7 +1643,7 @@ STRICT ACCESSIBILITY & DESIGN RULES:
 
     try {
       const response = await generateWithRetry(ai, {
-        model: 'gemini-4-hydrogen',
+        model: 'gemini-3.5-flash-lite',
         contents: [
           {
             inlineData: {
