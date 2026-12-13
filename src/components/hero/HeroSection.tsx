@@ -7,15 +7,100 @@ import { WaveDivider } from '../backgrounds/TechPatterns';
 import { PRO_HERO_MOBILE_IMAGE_URL } from '../../data/defaultSeed';
 import heroBackdropImg from '../../assets/images/hero_studio_centerpiece_1796852141384.jpg';
 
-const HeroEmblem3D = lazy(() =>
+const loadHeroEmblem3D = () =>
   import('./HeroEmblem3D').catch(() => ({
-    default: ({ onFallbackRequired }: { isRtl: boolean; onFallbackRequired?: () => void }) => {
+    default: ({ onFallbackRequired }: { isRtl: boolean; onReady?: () => void; onFallbackRequired?: () => void }) => {
       useEffect(() => {
         onFallbackRequired?.();
       }, [onFallbackRequired]);
       return null;
     },
-  }))
+  }));
+
+// Start preloading the 3D scene chunk immediately in parallel with initial render
+if (typeof window !== 'undefined') {
+  void loadHeroEmblem3D();
+}
+
+const HeroEmblem3D = lazy(loadHeroEmblem3D);
+
+/**
+ * 0ms GPU-composited instant Holographic Globe + Orbital Rings + Fiber Constellation.
+ * Renders immediately on Frame 1 even on slow mobile networks until WebGL HeroEmblem3D finishes drawing.
+ */
+const HeroInstantHologram: React.FC = () => (
+  <div
+    aria-hidden="true"
+    className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden"
+  >
+    <div className="relative h-[min(86vw,520px)] w-[min(86vw,520px)] -translate-y-2 opacity-90">
+      <div className="absolute inset-4 rounded-full bg-[radial-gradient(circle_at_50%_46%,rgba(56,189,248,0.28)_0%,rgba(29,114,232,0.16)_42%,transparent_72%)] blur-xl" />
+      <svg viewBox="0 0 400 400" className="h-full w-full overflow-visible">
+        <defs>
+          <radialGradient id="instantGlobeGlow" cx="50%" cy="48%" r="50%">
+            <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.24" />
+            <stop offset="62%" stopColor="#1D72E8" stopOpacity="0.1" />
+            <stop offset="100%" stopColor="#040B16" stopOpacity="0" />
+          </radialGradient>
+          <linearGradient id="instantRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#7DD3FC" stopOpacity="0.72" />
+            <stop offset="50%" stopColor="#38BDF8" stopOpacity="0.25" />
+            <stop offset="100%" stopColor="#93C5FD" stopOpacity="0.68" />
+          </linearGradient>
+        </defs>
+        <circle cx="200" cy="200" r="118" fill="url(#instantGlobeGlow)" stroke="#38BDF8" strokeOpacity="0.32" strokeWidth="1" />
+        {/* Meridian & Latitude Wireframe */}
+        <ellipse cx="200" cy="200" rx="118" ry="42" fill="none" stroke="#56B4FF" strokeOpacity="0.24" strokeWidth="0.9" />
+        <ellipse cx="200" cy="200" rx="118" ry="82" fill="none" stroke="#38BDF8" strokeOpacity="0.18" strokeWidth="0.8" />
+        <ellipse cx="200" cy="200" rx="44" ry="118" fill="none" stroke="#56B4FF" strokeOpacity="0.24" strokeWidth="0.9" />
+        <ellipse cx="200" cy="200" rx="86" ry="118" fill="none" stroke="#38BDF8" strokeOpacity="0.18" strokeWidth="0.8" />
+        {/* Tilted Orbital Rings */}
+        <ellipse
+          cx="200"
+          cy="200"
+          rx="168"
+          ry="58"
+          transform="rotate(-24 200 200)"
+          fill="none"
+          stroke="url(#instantRingGrad)"
+          strokeWidth="1.35"
+          className="animate-[spin_28s_linear_infinite]"
+          style={{ transformOrigin: '200px 200px' }}
+        />
+        <ellipse
+          cx="200"
+          cy="200"
+          rx="148"
+          ry="48"
+          transform="rotate(28 200 200)"
+          fill="none"
+          stroke="#7DD3FC"
+          strokeOpacity="0.34"
+          strokeWidth="1"
+          strokeDasharray="6 8"
+        />
+        {/* Fiber-Optic Data Arcs & Glowing Hub Nodes */}
+        <path d="M122 162 Q200 84 282 154" fill="none" stroke="#7DD3FC" strokeOpacity="0.46" strokeWidth="1.25" />
+        <path d="M134 242 Q206 112 292 212" fill="none" stroke="#38BDF8" strokeOpacity="0.38" strokeWidth="1.1" />
+        <path d="M104 206 Q198 286 276 238" fill="none" stroke="#56B4FF" strokeOpacity="0.32" strokeWidth="1" />
+        {[
+          [122, 162, 3.2],
+          [282, 154, 3.4],
+          [134, 242, 2.8],
+          [292, 212, 3],
+          [198, 122, 3.4],
+          [246, 178, 2.6],
+          [168, 210, 2.6],
+          [66, 128, 2.2],
+          [334, 114, 2.4],
+          [342, 268, 2.2],
+          [56, 274, 2.2],
+        ].map(([cx, cy, r], idx) => (
+          <circle key={idx} cx={cx} cy={cy} r={r} fill="#BAE6FD" fillOpacity="0.88" />
+        ))}
+      </svg>
+    </div>
+  </div>
 );
 
 class Hero3DBoundary extends React.Component<
@@ -100,6 +185,7 @@ function splitHeadlineLines(raw: string, isRtl: boolean): { primary: string; hig
 export const HeroSection: React.FC = () => {
   const { lang, navigate, content, lowBandwidthMode, isDark } = useApp();
   const [webglFailed, setWebglFailed] = useState(false);
+  const [webglReady, setWebglReady] = useState(false);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)').matches : false
@@ -186,6 +272,7 @@ export const HeroSection: React.FC = () => {
   // On narrow portrait phones, editorial start alignment adapts gracefully while keeping full readability
   const isStartAlignedDesktop = resolvedTextAlign === 'start';
   const isStartAlignedNow = isStartAlignedDesktop && !isMobileViewport;
+  const handleWebglReady = useCallback(() => setWebglReady(true), []);
   const handleWebglFallback = useCallback(() => setWebglFailed(true), []);
 
   const imageFilterParts: string[] = [];
@@ -269,7 +356,8 @@ export const HeroSection: React.FC = () => {
           width={isMobileViewport ? 1080 : 1920}
           height={isMobileViewport ? 1920 : 1080}
           loading="eager"
-          decoding="async"
+          decoding="sync"
+          fetchPriority="high"
           style={{
             opacity: resolvedImageOpacity,
             filter: imageFilter,
@@ -287,17 +375,36 @@ export const HeroSection: React.FC = () => {
         />
       </div>
 
-      {/* Layer 1: Live Interactive 3D WebGL Layer (Mounted ONLY in '3d' and 'hybrid' modes) */}
-      {show3D && (
+      {/* Layer 1: Instant 0ms Vector Hologram + Live Interactive 3D WebGL Cross-Fade */}
+      {heroMode !== 'photo' && (
         <div
           className="pointer-events-none absolute inset-0 z-[2] transition-opacity duration-300"
           style={{ opacity: resolved3DOpacity }}
         >
-          <Hero3DBoundary onError={handleWebglFallback}>
-            <Suspense fallback={null}>
-              <HeroEmblem3D isRtl={isRtl} onFallbackRequired={handleWebglFallback} />
-            </Suspense>
-          </Hero3DBoundary>
+          <div
+            className={`absolute inset-0 transition-opacity duration-500 ${
+              show3D && webglReady ? 'opacity-0' : 'opacity-100'
+            }`}
+          >
+            <HeroInstantHologram />
+          </div>
+          {show3D && (
+            <div
+              className={`absolute inset-0 transition-opacity duration-500 ${
+                webglReady ? 'opacity-100' : 'opacity-0'
+              }`}
+            >
+              <Hero3DBoundary onError={handleWebglFallback}>
+                <Suspense fallback={null}>
+                  <HeroEmblem3D
+                    isRtl={isRtl}
+                    onReady={handleWebglReady}
+                    onFallbackRequired={handleWebglFallback}
+                  />
+                </Suspense>
+              </Hero3DBoundary>
+            </div>
+          )}
         </div>
       )}
 

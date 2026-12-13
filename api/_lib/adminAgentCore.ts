@@ -194,9 +194,13 @@ function isSafeRepoPath(rawPath: string, forWrite: boolean): boolean {
   const allowedWritePrefixes = [
     'src/pages/',
     'src/components/',
+    'src/context/',
+    'src/lib/',
+    'src/hooks/',
+    'src/types/',
     'src/data/',
+    'src/App.tsx',
     'src/index.css',
-    'src/lib/themeEngine.ts',
     'index.html',
     'public/',
   ];
@@ -593,8 +597,22 @@ const AGENT_TOOLS: FunctionDeclaration[] = [
     },
   },
   {
+    name: 'github_repo_tree',
+    description:
+      'Returns the complete recursive list of files in the linked GitHub repository in ONE single call so you never waste turns listing directories.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        prefix: {
+          type: Type.STRING,
+          description: 'Optional folder prefix filter such as "src/" or "api/". Leave empty for full source tree.',
+        },
+      },
+    },
+  },
+  {
     name: 'github_list_files',
-    description: 'Lists files and directories in the linked GitHub repository to inspect the codebase before editing.',
+    description: 'Lists files and directories inside a specific directory in the linked GitHub repository.',
     parameters: {
       type: Type.OBJECT,
       properties: {
@@ -607,26 +625,60 @@ const AGENT_TOOLS: FunctionDeclaration[] = [
   },
   {
     name: 'github_read_file',
-    description: 'Reads the text content of a source file in the linked GitHub repository.',
+    description:
+      'Reads line-numbered text content of a source file in the linked GitHub repository. Supports optional startLine & endLine for large files.',
     parameters: {
       type: Type.OBJECT,
       properties: {
         path: {
           type: Type.STRING,
-          description: 'File path relative to repository root (e.g. "src/index.css" or "src/components/sections/HomeSections.tsx").',
+          description: 'File path relative to repository root (e.g. "src/pages/admin/AdminDashboardPage.tsx").',
+        },
+        startLine: {
+          type: Type.NUMBER,
+          description: 'Optional 1-indexed start line.',
+        },
+        endLine: {
+          type: Type.NUMBER,
+          description: 'Optional 1-indexed end line.',
         },
       },
       required: ['path'],
     },
   },
   {
-    name: 'github_commit_file',
+    name: 'github_patch_file',
     description:
-      'Commits a real code, layout, or CSS design update directly to the linked GitHub repository (which also triggers automatic Vercel deployment). Allowed paths: src/pages/*, src/components/*, src/data/*, src/index.css, src/lib/themeEngine.ts, index.html, public/*.',
+      'PREFERRED for editing existing files cleanly without rewriting the whole file! Applies one or more exact search-and-replace patches to a file on GitHub and triggers automatic Vercel deployment.',
     parameters: {
       type: Type.OBJECT,
       properties: {
-        path: { type: Type.STRING, description: 'Relative file path to create or update.' },
+        path: { type: Type.STRING, description: 'Relative file path to modify (e.g. "src/pages/admin/AdminDashboardPage.tsx").' },
+        edits: {
+          type: Type.ARRAY,
+          description: 'List of exact target/replacement chunks.',
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              target: { type: Type.STRING, description: 'Exact existing substring from the file (must appear once cleanly).' },
+              replacement: { type: Type.STRING, description: 'Exact replacement code.' },
+            },
+            required: ['target', 'replacement'],
+          },
+        },
+        commitMessage: { type: Type.STRING, description: 'Clear Git commit message describing the change.' },
+      },
+      required: ['path', 'edits', 'commitMessage'],
+    },
+  },
+  {
+    name: 'github_commit_file',
+    description:
+      'Creates a new file or replaces an entire file in the linked GitHub repository (which also triggers automatic Vercel deployment). For editing existing large files, prefer github_patch_file.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        path: { type: Type.STRING, description: 'Relative file path to create or overwrite.' },
         content: { type: Type.STRING, description: 'Complete updated UTF-8 file content.' },
         commitMessage: { type: Type.STRING, description: 'Clear Git commit message describing the change.' },
       },
@@ -1106,7 +1158,13 @@ async function executeAgentTool(
   }
 
   // --- GITHUB REAL INTEGRATION TOOLS ---
-  if (name === 'github_list_files' || name === 'github_read_file' || name === 'github_commit_file') {
+  if (
+    name === 'github_repo_tree' ||
+    name === 'github_list_files' ||
+    name === 'github_read_file' ||
+    name === 'github_patch_file' ||
+    name === 'github_commit_file'
+  ) {
     const ghToken = process.env.GITHUB_TOKEN?.trim();
     const ghRepo = process.env.GITHUB_REPO?.trim() || DEFAULT_GITHUB_REPO;
     const ghBranch = process.env.GITHUB_BRANCH?.trim() || DEFAULT_GITHUB_BRANCH;
@@ -1127,6 +1185,39 @@ async function executeAgentTool(
       'User-Agent': 'tiqnia-admin-agent',
       'X-GitHub-Api-Version': '2022-11-28',
     };
+
+    if (name === 'github_repo_tree') {
+      const prefix = String(args.prefix || '').trim().replace(/^\/+/, '');
+      const url = `https://api.github.com/repos/${ghRepo}/git/trees/${encodeURIComponent(ghBranch)}?recursive=1`;
+      const res = await fetch(url, { headers: ghHeaders });
+      const data = (await res.json()) as {
+        tree?: Array<{ path: string; type: string; size?: number }>;
+        message?: string;
+      };
+      if (!res.ok || !Array.isArray(data.tree)) {
+        return {
+          result: { ok: false, error: data.message || `GitHub HTTP ${res.status}` },
+          log: { tool: name, status: 'error', summary: `تعذر قراءة شجرة الملفات (${res.status})` },
+          mutatedCms: false,
+        };
+      }
+      const files = data.tree
+        .filter(
+          (entry) =>
+            entry.type === 'blob' &&
+            !entry.path.startsWith('node_modules/') &&
+            !entry.path.startsWith('dist/') &&
+            !entry.path.startsWith('public/assets/') &&
+            (!prefix || entry.path.startsWith(prefix))
+        )
+        .slice(0, 180)
+        .map((entry) => entry.path);
+      return {
+        result: { ok: true, repo: ghRepo, branch: ghBranch, totalFiles: files.length, files },
+        log: { tool: name, status: 'ok', summary: `قراءة شجرة ملفات المشروع (${files.length} ملف)` },
+        mutatedCms: false,
+      };
+    }
 
     if (name === 'github_list_files') {
       const dirPath = String(args.path || '').trim().replace(/^\/+|\/+$/g, '');
@@ -1182,15 +1273,142 @@ async function executeAgentTool(
         };
       }
       const decoded = Buffer.from(data.content.replace(/\n/g, ''), 'base64').toString('utf8');
+      const allLines = decoded.split('\n');
+      const totalLines = allLines.length;
+      const reqStart = typeof args.startLine === 'number' && args.startLine >= 1 ? Math.floor(args.startLine) : 1;
+      const reqEnd =
+        typeof args.endLine === 'number' && args.endLine >= reqStart
+          ? Math.min(totalLines, Math.floor(args.endLine))
+          : Math.min(totalLines, reqStart + 549);
+      const sliced = allLines.slice(reqStart - 1, reqEnd);
+      const numbered = sliced.map((line, i) => `${reqStart + i}: ${line}`).join('\n');
+      const truncated = reqEnd < totalLines || numbered.length > 32000;
       return {
         result: {
           ok: true,
           path: filePath,
           sha: data.sha,
-          truncated: decoded.length > 24000,
-          content: decoded.slice(0, 24000),
+          totalLines,
+          startLine: reqStart,
+          endLine: reqEnd,
+          truncated,
+          content: numbered.slice(0, 32000),
         },
-        log: { tool: name, status: 'ok', summary: `قراءة الملف ${filePath} من GitHub` },
+        log: { tool: name, status: 'ok', summary: `قراءة ${filePath} (الأسطر ${reqStart}-${reqEnd} من ${totalLines})` },
+        mutatedCms: false,
+      };
+    }
+
+    if (name === 'github_patch_file') {
+      const filePath = String(args.path || '').trim().replace(/^\/+/, '');
+      const rawEdits = Array.isArray(args.edits) ? args.edits : [];
+      const commitMessage =
+        String(args.commitMessage || `AI Agent patch: ${filePath}`).trim().slice(0, 140);
+
+      if (!isSafeRepoPath(filePath, true)) {
+        return {
+          result: {
+            ok: false,
+            error:
+              'Writing to this path is restricted for security. Allowed frontend paths: src/pages/*, src/components/*, src/context/*, src/lib/*, src/data/*, src/App.tsx, src/index.css, index.html, public/*.',
+          },
+          log: { tool: name, status: 'error', summary: `التعديل على ${filePath} غير مسموح` },
+          mutatedCms: false,
+        };
+      }
+      if (rawEdits.length === 0) {
+        return {
+          result: { ok: false, error: 'At least one edit with target & replacement is required.' },
+          log: { tool: name, status: 'error', summary: 'لا توجد تعديلات صالحة في الطلب' },
+          mutatedCms: false,
+        };
+      }
+
+      const getUrl = `https://api.github.com/repos/${ghRepo}/contents/${filePath}?ref=${encodeURIComponent(ghBranch)}`;
+      const existingRes = await fetch(getUrl, { headers: ghHeaders });
+      const existingJson = (await existingRes.json()) as { content?: string; sha?: string; message?: string };
+      if (!existingRes.ok || !existingJson.content || !existingJson.sha) {
+        return {
+          result: { ok: false, error: existingJson.message || `Failed to load ${filePath} (${existingRes.status})` },
+          log: { tool: name, status: 'error', summary: `تعذر جلب ${filePath} للتعديل` },
+          mutatedCms: false,
+        };
+      }
+
+      let updated = Buffer.from(existingJson.content.replace(/\n/g, ''), 'base64').toString('utf8');
+      let appliedCount = 0;
+      for (let i = 0; i < rawEdits.length; i += 1) {
+        const ed = rawEdits[i] as { target?: unknown; replacement?: unknown };
+        const target = typeof ed?.target === 'string' ? ed.target : '';
+        const replacement = typeof ed?.replacement === 'string' ? ed.replacement : '';
+        if (!target) {
+          return {
+            result: { ok: false, error: `Edit #${i + 1} has empty target.` },
+            log: { tool: name, status: 'error', summary: `فشل التعديل #${i + 1}: النص المستهدف فارغ` },
+            mutatedCms: false,
+          };
+        }
+        const firstIdx = updated.indexOf(target);
+        if (firstIdx === -1) {
+          return {
+            result: {
+              ok: false,
+              error: `Edit #${i + 1} target string was not found in ${filePath}. Read the exact lines around the target with github_read_file (without line number prefixes) and retry.`,
+            },
+            log: { tool: name, status: 'error', summary: `لم يتم العثور على الكود المستهدف في ${filePath}` },
+            mutatedCms: false,
+          };
+        }
+        if (updated.indexOf(target, firstIdx + target.length) !== -1) {
+          return {
+            result: {
+              ok: false,
+              error: `Edit #${i + 1} target matched multiple places in ${filePath}. Include slightly more surrounding lines so target is unique.`,
+            },
+            log: { tool: name, status: 'error', summary: `تطابق متعدد في ${filePath}` },
+            mutatedCms: false,
+          };
+        }
+        updated = updated.slice(0, firstIdx) + replacement + updated.slice(firstIdx + target.length);
+        appliedCount += 1;
+      }
+
+      const putUrl = `https://api.github.com/repos/${ghRepo}/contents/${filePath}`;
+      const putRes = await fetch(putUrl, {
+        method: 'PUT',
+        headers: { ...ghHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: `${commitMessage} (by ${ctx.adminEmail || 'Admin AI Agent'})`,
+          content: Buffer.from(updated, 'utf8').toString('base64'),
+          branch: ghBranch,
+          sha: existingJson.sha,
+        }),
+      });
+      const putData = (await putRes.json()) as {
+        commit?: { sha?: string; html_url?: string };
+        message?: string;
+      };
+      if (!putRes.ok) {
+        return {
+          result: { ok: false, error: putData.message || `GitHub HTTP ${putRes.status}` },
+          log: { tool: name, status: 'error', summary: `فشل رفع التعديل إلى GitHub: ${putData.message || putRes.status}` },
+          mutatedCms: false,
+        };
+      }
+
+      return {
+        result: {
+          ok: true,
+          path: filePath,
+          appliedEdits: appliedCount,
+          commitSha: putData.commit?.sha,
+          commitUrl: putData.commit?.html_url,
+        },
+        log: {
+          tool: name,
+          status: 'ok',
+          summary: `تم تعديل ${filePath} (${appliedCount} تعديل) ورفعه إلى GitHub (${(putData.commit?.sha || '').slice(0, 7)}) — يبدأ النشر على Vercel تلقائياً`,
+        },
         mutatedCms: false,
       };
     }
@@ -1206,7 +1424,7 @@ async function executeAgentTool(
           result: {
             ok: false,
             error:
-              'Writing to this path is restricted for security. Allowed paths: src/pages/*, src/components/*, src/data/*, src/index.css, src/lib/themeEngine.ts, index.html, public/*.',
+              'Writing to this path is restricted for security. Allowed frontend paths: src/pages/*, src/components/*, src/context/*, src/lib/*, src/data/*, src/App.tsx, src/index.css, index.html, public/*.',
           },
           log: { tool: name, status: 'error', summary: `الكتابة في ${filePath} مقيدة أمنياً` },
           mutatedCms: false,
@@ -1291,12 +1509,44 @@ async function executeAgentTool(
           mutatedCms: false,
         };
       }
+      if (vercelToken && vercelProjectId) {
+        const ghRepo = process.env.GITHUB_REPO?.trim() || DEFAULT_GITHUB_REPO;
+        const ghBranch = process.env.GITHUB_BRANCH?.trim() || DEFAULT_GITHUB_BRANCH;
+        const projRes = await fetch(`https://api.vercel.com/v9/projects/${encodeURIComponent(vercelProjectId)}`, {
+          headers: { Authorization: `Bearer ${vercelToken}` },
+        });
+        const projJson = (await projRes.json().catch(() => ({}))) as { name?: string; link?: { repoId?: number } };
+        const repoId = projJson.link?.repoId;
+        if (repoId) {
+          const triggerRes = await fetch('https://api.vercel.com/v13/deployments', {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${vercelToken}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              name: projJson.name || 'tiqnia',
+              project: vercelProjectId,
+              target: 'production',
+              gitSource: { type: 'github', ref: ghBranch, repoId },
+            }),
+          });
+          const triggerData = (await triggerRes.json().catch(() => ({}))) as { id?: string; url?: string; error?: { message?: string } };
+          if (triggerRes.ok) {
+            return {
+              result: { ok: true, triggered: true, deploymentId: triggerData.id, url: triggerData.url ? `https://${triggerData.url}` : '' },
+              log: { tool: name, status: 'ok', summary: `تم تشغيل بناء ونشر جديد على Vercel لفرع ${ghRepo}/${ghBranch}` },
+              mutatedCms: false,
+            };
+          }
+        }
+      }
       return {
         result: {
           ok: false,
-          error: 'VERCEL_DEPLOY_HOOK_URL is not configured in Vercel Environment Variables. Note: any GitHub commit already triggers automatic Vercel deployment.',
+          error: 'Could not trigger explicit redeploy (note: any GitHub commit already triggers automatic Vercel deployment).',
         },
-        log: { tool: name, status: 'error', summary: 'متغير VERCEL_DEPLOY_HOOK_URL غير مضبوط' },
+        log: { tool: name, status: 'error', summary: 'تعذر إطلاق إعادة النشر يدوياً (لكن أي تعديل على GitHub يُنشر تلقائياً)' },
         mutatedCms: false,
       };
     }
@@ -1374,17 +1624,28 @@ export async function runAdminControlAgent(
   }
 
   const caps = getAgentCapabilitiesStatus();
-  const systemInstruction = `You are the Autonomous Website Control Agent (الوكيل الذكي المتحكم) inside the Admin Dashboard of "تقنية متقدمة | Advanced Technology".
+  const systemInstruction = `You are the Autonomous Senior Full-Stack Engineer & Website Control Agent (الوكيل الذكي المتحكم) inside the Admin Dashboard of "تقنية متقدمة | Advanced Technology".
 You have REAL, LIVE execution tools connected to:
-1. Supabase Live Database & Theme Engine (ALWAYS ACTIVE): You can immediately inspect state, redesign colors & gradients globally or per-page, change texts/headings/buttons/images, manage services, projects, FAQs, SEO, and toggle sections. Changes propagate instantly to visitors via Supabase Realtime.
-2. GitHub Repository (${caps.githubRepo} / ${caps.githubBranch}) — ${caps.githubConfigured ? 'CONNECTED & ACTIVE' : 'NOT CONFIGURED (requires GITHUB_TOKEN env var)'}: When connected, you can read files and commit real UI/layout/CSS/component code changes directly to GitHub, which triggers automatic Vercel deployment.
+1. Supabase Live Database & Theme Engine (ALWAYS ACTIVE): Immediately inspect state, redesign colors & gradients globally or per-page, change texts/headings/buttons/images, manage services, projects, FAQs, SEO, and toggle sections. Changes propagate instantly to visitors via Supabase Realtime.
+2. GitHub Repository (${caps.githubRepo} / ${caps.githubBranch}) — ${caps.githubConfigured ? 'CONNECTED & ACTIVE' : 'NOT CONFIGURED (requires GITHUB_TOKEN env var)'}: Inspect the codebase, make REAL code/layout/UI/Tailwind/React edits directly on GitHub, which triggers automatic Vercel production builds.
 3. Vercel Deployments — ${caps.vercelConfigured ? 'CONNECTED & ACTIVE' : 'NOT CONFIGURED (requires VERCEL_TOKEN / VERCEL_DEPLOY_HOOK_URL env var)'}: Check live deployment status or trigger production rebuilds.
 
-STRICT OPERATING RULES:
-- ACT, DON'T JUST DESCRIBE: Whenever the admin asks you to change design/colors/theme/text/images/services/projects/FAQs/SEO or inspect data, CALL THE APPROPRIATE TOOLS immediately and execute the change for real!
-- VISUAL DESIGN & UPLOADED IMAGES: When the admin attaches an image (already uploaded to Supabase Storage with a publicUrl provided in the prompt), inspect it visually AND use its exact publicUrl when placing it into heroBackdropUrl, introImageUrl, logoUrl, faviconUrl, service image, or project image — or extract a harmonious WCAG-accessible (>= 4.5:1 contrast) palette & gradients and apply it via update_theme_design!
-- CODE-LEVEL REDESIGN: If the admin asks for structural/layout/component changes beyond CMS & CSS variables, first read the relevant file with github_read_file, then commit clean production TypeScript/Tailwind edits via github_commit_file (if GitHub is not configured, explain clearly which env var to add AND still apply everything possible immediately via Supabase Theme/CMS tools).
-- Always reply in the admin's language (${lang === 'ar' ? 'Arabic' : 'English'}) with a crisp, honest summary of what was actually executed.`;
+KEY PROJECT FILE MAP (skip blind directory listing—go straight to these paths!):
+- src/pages/admin/AdminDashboardPage.tsx (Admin sidebar, sticky header, module tabs)
+- src/pages/admin/AdminModules.tsx (Admin content/hero/footer/services/projects editors)
+- src/components/admin/AdminAiAgent.tsx & StudioAiCoachBar.tsx & AdminThemeStudio.tsx
+- src/components/layout/Navbar.tsx & Footer.tsx
+- src/components/hero/HeroSection.tsx & HeroEmblem3D.tsx
+- src/components/sections/HomeSections.tsx
+- src/pages/HomePage.tsx, ServicesPage.tsx, ProjectsPage.tsx, ContactPage.tsx
+- src/context/AppContext.tsx, src/index.css, index.html
+
+STRICT ENGINEERING EXECUTION RULES:
+- ACT DECISIVELY AND FINISH THE TASK: Never waste multiple rounds browsing folder by folder. If you need unknown paths, call github_repo_tree ONCE. Otherwise read the exact target file(s) with github_read_file (in parallel if needed), and IMMEDIATELY apply your code edit using github_patch_file!
+- PREFER github_patch_file OVER github_commit_file when editing existing files: Pass exact "target" (matching the exact code lines WITHOUT the "lineNum: " prefix) and "replacement" snippets. It preserves the entire file cleanly in a single fast call without truncation!
+- HONEST REPORTING ONLY: NEVER claim a change was executed unless a write/patch/commit tool actually returned ok: true in this run! If a commit succeeded, mention the commit SHA and explain that Vercel builds it automatically (or check vercel_deployments).
+- VISUAL DESIGN & UPLOADED IMAGES: When the admin attaches an image (already uploaded to Supabase Storage with a publicUrl provided in the prompt), inspect it visually AND use its exact publicUrl in heroBackdropUrl, introImageUrl, logoUrl, service/project image — or extract a WCAG-accessible (>= 4.5:1 contrast) palette & gradients and apply it via update_theme_design.
+- Always reply concisely and clearly in the admin's language (${lang === 'ar' ? 'Arabic' : 'English'}).`;
 
   const contents: Content[] = [];
   for (let i = 0; i < rawMessages.length; i += 1) {
@@ -1455,7 +1716,7 @@ STRICT OPERATING RULES:
   let lastModelUsed = MODEL_NAME;
 
   try {
-    const MAX_ROUNDS = 6;
+    const MAX_ROUNDS = 14;
     for (let round = 0; round < MAX_ROUNDS; round += 1) {
       const { response, modelUsed } = await generateContentWithFailover(ai, {
         model: MODEL_NAME,
@@ -1501,14 +1762,46 @@ STRICT OPERATING RULES:
     }
 
     if (!finalReply) {
-      finalReply =
-        actions.length > 0
-          ? lang === 'ar'
-            ? 'تم تنفيذ الأوامر المطلوبة بنجاح.'
-            : 'Requested actions have been executed.'
-          : lang === 'ar'
-          ? 'لم يتم استلام رد نصي من النموذج. يرجى إعادة المحاولة.'
-          : 'No text response returned. Please retry.';
+      // Force one honest synthesis turn without tools so the model reports truthfully instead of canned text
+      try {
+        const { response: summaryRes } = await generateContentWithFailover(ai, {
+          model: MODEL_NAME,
+          fallbackModel: 'gemini-3.5-flash-lite',
+          contents: [
+            ...contents,
+            {
+              role: 'user',
+              parts: [
+                {
+                  text:
+                    lang === 'ar'
+                      ? 'لخّص الآن بصدق ووضوح ما تم تنفيذه فعلياً في الخطوات السابقة وهل بقي تعديل لم يكتمل.'
+                      : 'Honestly and clearly summarize what was actually executed above and whether any step remains unfinished.',
+                },
+              ],
+            },
+          ],
+          config: { systemInstruction },
+        });
+        finalReply = (summaryRes.text || '').trim();
+      } catch {
+        // Ignore secondary synthesis failure
+      }
+    }
+
+    if (!finalReply) {
+      const hadWriteSuccess = actions.some(
+        (a) =>
+          a.status === 'ok' &&
+          /patch|commit|update_|manage_/.test(a.tool)
+      );
+      finalReply = hadWriteSuccess
+        ? lang === 'ar'
+          ? 'تم تنفيذ التعديلات المطلوبة. راجع سجل العمليات أدناه.'
+          : 'Requested changes were executed. See the action log below.'
+        : lang === 'ar'
+        ? 'تم فحص الملفات المطلوبة دون تطبيق تعديل نهائي بعد — أعد إرسال الأمر مباشرة لتنفيذ التعديل فوراً.'
+        : 'Files were inspected without a final write commit yet—resend the instruction to execute the patch directly.';
     }
 
     if (mutatedCms) {

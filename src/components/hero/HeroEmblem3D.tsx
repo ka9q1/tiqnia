@@ -3,6 +3,7 @@ import * as THREE from 'three';
 
 interface HeroEmblem3DProps {
   isRtl: boolean;
+  onReady?: () => void;
   onFallbackRequired?: () => void;
 }
 
@@ -27,17 +28,22 @@ function latLonToVec3(latDeg: number, lonDeg: number, radius: number): THREE.Vec
  * Purpose-built to visually express Advanced Technology: global connectivity,
  * cloud systems, cybersecurity, and applied AI across mobile and desktop viewports.
  */
-export const HeroEmblem3D: React.FC<HeroEmblem3DProps> = ({ isRtl, onFallbackRequired }) => {
+export const HeroEmblem3D: React.FC<HeroEmblem3DProps> = ({ isRtl, onReady, onFallbackRequired }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const pointerRef = useRef({ x: 0, y: 0 });
   const scrollProgressRef = useRef(0);
   const isVisibleRef = useRef(true);
   const isRtlRef = useRef(isRtl);
+  const onReadyRef = useRef(onReady);
   const onFallbackRef = useRef(onFallbackRequired);
 
   useEffect(() => {
     isRtlRef.current = isRtl;
   }, [isRtl]);
+
+  useEffect(() => {
+    onReadyRef.current = onReady;
+  }, [onReady]);
 
   useEffect(() => {
     onFallbackRef.current = onFallbackRequired;
@@ -47,24 +53,10 @@ export const HeroEmblem3D: React.FC<HeroEmblem3DProps> = ({ isRtl, onFallbackReq
     const container = mountRef.current;
     if (!container) return;
 
-    const isSoftwareGl = (() => {
-      try {
-        const probe = document.createElement('canvas').getContext('webgl2');
-        if (!probe) return true;
-        const ext = probe.getExtension('WEBGL_debug_renderer_info');
-        const param = ext ? ext.UNMASKED_RENDERER_WEBGL : probe.RENDERER;
-        const gpu = String(probe.getParameter(param));
-        probe.getExtension('WEBGL_lose_context')?.loseContext();
-        return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-      } catch {
-        return true;
-      }
-    })();
-
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl,
+        antialias: true,
         alpha: true,
         powerPreference: 'high-performance',
       });
@@ -72,6 +64,18 @@ export const HeroEmblem3D: React.FC<HeroEmblem3DProps> = ({ isRtl, onFallbackReq
       onFallbackRef.current?.();
       return;
     }
+
+    const isSoftwareGl = (() => {
+      try {
+        const gl = renderer.getContext();
+        const ext = gl.getExtension('WEBGL_debug_renderer_info');
+        const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+        const gpu = String(gl.getParameter(param));
+        return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+      } catch {
+        return false;
+      }
+    })();
 
     const canvas = renderer.domElement;
     canvas.style.display = 'block';
@@ -213,8 +217,9 @@ export const HeroEmblem3D: React.FC<HeroEmblem3DProps> = ({ isRtl, onFallbackReq
     globeGroup.add(globeGrid);
     disposables.push(gridGeo, gridMat);
 
-    // 1c. 680 Luminous Fibonacci Surface Nodes (Iconic Dotted Digital Earth)
-    const dotCount = isSoftwareGl ? 360 : 680;
+    // 1c. Luminous Fibonacci Surface Nodes (Iconic Dotted Digital Earth — tuned for fast Frame 1 on mobile)
+    const isNarrowViewport = width < 768;
+    const dotCount = isSoftwareGl ? 320 : isNarrowViewport ? 420 : 620;
     const dotGeo = new THREE.SphereGeometry(0.022, 6, 6);
     const dotMat = new THREE.MeshBasicMaterial({
       color: 0x7dd3fc,
@@ -499,10 +504,6 @@ export const HeroEmblem3D: React.FC<HeroEmblem3DProps> = ({ isRtl, onFallbackReq
     scene.add(waveMesh);
     disposables.push(waveGeo, waveMat);
 
-    if (!isSoftwareGl) {
-      renderer.compile(scene, camera);
-    }
-
     const onPointerMove = (ev: PointerEvent) => {
       const rect = container.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
@@ -548,6 +549,7 @@ export const HeroEmblem3D: React.FC<HeroEmblem3DProps> = ({ isRtl, onFallbackReq
     let rafId = 0;
     let timeoutId = 0;
     let disposed = false;
+    let firstFrameSignaled = false;
     const clock = new THREE.Clock();
 
     function afterDraw(cb: () => void) {
@@ -695,6 +697,10 @@ export const HeroEmblem3D: React.FC<HeroEmblem3DProps> = ({ isRtl, onFallbackReq
       camera.lookAt(0, 0, -1.6);
 
       renderer.render(scene, camera);
+      if (!firstFrameSignaled) {
+        firstFrameSignaled = true;
+        onReadyRef.current?.();
+      }
       if (isSoftwareGl) afterDraw(tick);
       else rafId = window.requestAnimationFrame(tick);
     };

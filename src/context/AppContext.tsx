@@ -170,20 +170,42 @@ export function AppProvider({
   const consumePendingAdvisorPrompt = useCallback(() => {
     setPendingAdvisorPrompt(null);
   }, []);
-  const [snapshot, setSnapshot] = useState<CmsSnapshot>({
-    settings: DEFAULT_SITE_SETTINGS,
-    content: DEFAULT_PAGE_CONTENT,
-    services: DEFAULT_SERVICES,
-    projects: [],
-    faqs: DEFAULT_FAQS,
-    inquiries: [],
-    media: DEFAULT_MEDIA_ASSETS,
-    seo: DEFAULT_SEO_META,
-    admins: [],
-    logs: [],
-    themeSettings: DEFAULT_GLOBAL_THEME,
-    pageThemes: [],
-    themePresets: [],
+  const [snapshot, setSnapshot] = useState<CmsSnapshot>(() => {
+    const fallback: CmsSnapshot = {
+      settings: DEFAULT_SITE_SETTINGS,
+      content: DEFAULT_PAGE_CONTENT,
+      services: DEFAULT_SERVICES,
+      projects: [],
+      faqs: DEFAULT_FAQS,
+      inquiries: [],
+      media: DEFAULT_MEDIA_ASSETS,
+      seo: DEFAULT_SEO_META,
+      admins: [],
+      logs: [],
+      themeSettings: DEFAULT_GLOBAL_THEME,
+      pageThemes: [],
+      themePresets: [],
+    };
+    try {
+      const raw = window.localStorage.getItem(LOCAL_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<CmsSnapshot>;
+        if (parsed && parsed.settings && parsed.content) {
+          return {
+            ...fallback,
+            ...parsed,
+            settings: { ...fallback.settings, ...parsed.settings },
+            content: { ...fallback.content, ...parsed.content },
+            themeSettings: parsed.themeSettings
+              ? { ...fallback.themeSettings, ...parsed.themeSettings }
+              : fallback.themeSettings,
+          };
+        }
+      }
+    } catch {
+      // Ignore malformed cache
+    }
+    return fallback;
   });
 
   const refreshCms = useCallback(async (silent = false) => {

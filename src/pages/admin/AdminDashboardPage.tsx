@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity,
+  ArrowUp,
   BarChart3,
   Bot,
   Briefcase,
@@ -94,6 +95,7 @@ export const AdminDashboardPage: React.FC = () => {
   const [admins, setAdmins] = useState<AdminProfile[]>([]);
   const [logs, setLogs] = useState<ActivityLogItem[]>([]);
   const [privateLoading, setPrivateLoading] = useState(false);
+  const [scrolledHeader, setScrolledHeader] = useState(false);
   const toastTimerRef = useRef<number | null>(null);
 
   const notify = useCallback((msg: string, isError = false) => {
@@ -123,6 +125,19 @@ export const AdminDashboardPage: React.FC = () => {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [sidebarOpen]);
+
+  useEffect(() => {
+    const onScroll = () => setScrolledHeader(window.scrollY > 160);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  const selectAdminTab = useCallback((tab: AdminTab) => {
+    setActiveTab(tab);
+    setSidebarOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
 
   // Restore & enforce active Supabase Auth session (with live auth state listener)
   useEffect(() => {
@@ -375,9 +390,9 @@ export const AdminDashboardPage: React.FC = () => {
         />
       )}
 
-      {/* Sidebar */}
+      {/* Sidebar (Fixed drawer on mobile, Sticky full-height column on desktop) */}
       <aside
-        className={`fixed inset-y-0 start-0 z-40 w-64 bg-[#061322] dark:bg-[#0B1220] border-e border-transparent dark:border-white/[0.08] text-[#CBD5E1] flex flex-col justify-between transition-transform duration-200 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 start-0 z-40 w-64 bg-[#061322] dark:bg-[#0B1220] border-e border-transparent dark:border-white/[0.08] text-[#CBD5E1] flex flex-col justify-between transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:shrink-0 lg:translate-x-0 ${
           sidebarOpen
             ? 'translate-x-0'
             : lang === 'ar'
@@ -413,10 +428,7 @@ export const AdminDashboardPage: React.FC = () => {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => {
-                    setActiveTab(item.id);
-                    setSidebarOpen(false);
-                  }}
+                  onClick={() => selectAdminTab(item.id)}
                   className={`flex w-full items-center justify-between gap-2.5 rounded-lg px-3.5 py-2.5 text-xs font-medium transition-colors cursor-pointer ${
                     active
                       ? 'bg-[#2D8CFF] text-white'
@@ -458,27 +470,48 @@ export const AdminDashboardPage: React.FC = () => {
 
       {/* Main Content Viewport */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Bar */}
-        <header className="h-16 border-b border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#0B1220] px-4 sm:px-8 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
+        {/* Sticky Top Bar (Stays pinned on mobile & desktop while scrolling) */}
+        <header
+          className={`sticky top-0 z-30 h-16 border-b border-[#E2E8F0] dark:border-white/[0.08] bg-white/95 dark:bg-[#0B1220]/95 backdrop-blur-md px-4 sm:px-8 flex items-center justify-between gap-3 transition-shadow ${
+            scrolledHeader ? 'shadow-[0_6px_24px_rgba(15,23,42,0.08)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.45)]' : ''
+          }`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="lg:hidden rounded-lg p-2 hover:bg-slate-100 dark:hover:bg-white/10"
-              aria-label="Open menu"
+              className="lg:hidden inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] dark:border-white/10 bg-[#F8FAFC] dark:bg-[#141D2E] px-2.5 py-1.5 text-xs font-bold text-[#0F172A] dark:text-white hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer shrink-0"
+              aria-label={lang === 'ar' ? 'فتح القائمة' : 'Open menu'}
             >
-              <Menu className="h-5 w-5" />
+              <Menu className="h-4 w-4" />
+              <span>{lang === 'ar' ? 'القائمة' : 'Menu'}</span>
             </button>
-            <div className="flex items-center gap-2 text-xs text-[#64748B] dark:text-[#94A3B8] truncate">
-              <span>{lang === 'ar' ? 'بوابة الإدارة' : 'Admin Portal'}</span>
-              <span aria-hidden="true">/</span>
+            <button
+              type="button"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              title={lang === 'ar' ? 'العودة لأعلى الصفحة' : 'Scroll to top'}
+              className="flex items-center gap-1.5 text-xs text-[#64748B] dark:text-[#94A3B8] truncate hover:text-[#1D72E8] dark:hover:text-[#38BDF8] transition-colors cursor-pointer"
+            >
+              <span className="hidden sm:inline">{lang === 'ar' ? 'بوابة الإدارة' : 'Admin Portal'}</span>
+              <span aria-hidden="true" className="hidden sm:inline">/</span>
               <span className="font-semibold text-[#0F172A] dark:text-[#F8FAFC] truncate">
                 {lang === 'ar' ? activeNav.ar : activeNav.en}
               </span>
-            </div>
+            </button>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            {scrolledHeader && (
+              <button
+                type="button"
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                aria-label={lang === 'ar' ? 'العودة للبداية' : 'Back to top'}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#BFDBFE] dark:border-[#38BDF8]/35 bg-[#EFF6FF] dark:bg-[#1D72E8]/20 px-2 py-1.5 text-xs font-bold text-[#1D72E8] dark:text-[#7DD3FC] hover:bg-[#DBEAFE] dark:hover:bg-[#1D72E8]/30 cursor-pointer whitespace-nowrap"
+              >
+                <ArrowUp className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">{lang === 'ar' ? 'للأعلى' : 'Top'}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => void handleCopyPortalLink()}

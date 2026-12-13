@@ -148,7 +148,10 @@ export const Navbar: React.FC = () => {
             <img
               src={settings.logoUrl}
               alt={brandName}
-              className="h-full w-full rounded-full object-cover brightness-110 contrast-105"
+              loading="eager"
+              decoding="sync"
+              fetchPriority="high"
+              className="h-full w-full rounded-full bg-[#081B33] object-cover brightness-110 contrast-105"
               width={36}
               height={36}
             />
