@@ -261,7 +261,7 @@ export const Navbar: React.FC = () => {
 
           <button
             type="button"
-            onClick={() => handleLink('/#start-project')}
+            onClick={() => handleLink('/#start-project-form')}
             className={`group relative inline-flex h-8 sm:h-9 items-center justify-center overflow-hidden rounded-lg sm:rounded-xl px-2.5 sm:px-4.5 text-[11px] sm:text-xs font-bold text-white whitespace-nowrap shrink-0 cursor-pointer transition-all duration-200 ${
               isHomeHeroRoute
                 ? 'border border-[#7DD3FC]/45 bg-gradient-to-b from-[#2580F5] to-[#1354B5] shadow-[0_6px_20px_rgba(29,114,232,0.38)] hover:-translate-y-0.5 hover:shadow-[0_8px_26px_rgba(56,189,248,0.5)] hover:brightness-105'

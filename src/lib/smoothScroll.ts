@@ -25,11 +25,16 @@ export function smoothScrollToTop(immediate = false): void {
   });
 }
 
-export function smoothScrollToElement(targetId: string, offset = -72): boolean {
+export function smoothScrollToElement(targetId: string, customOffset?: number): boolean {
   if (typeof window === 'undefined' || !targetId) return false;
   const el = document.getElementById(targetId);
   if (!el) return false;
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Compute dynamic navbar clearance so mobile two-row headers never clip the target top edge
+  const headerEl = document.querySelector('header');
+  const headerHeight = headerEl ? Math.ceil(headerEl.getBoundingClientRect().height) : 72;
+  const offset = typeof customOffset === 'number' ? customOffset : -(headerHeight + 14);
 
   // Compute exact document-relative coordinate after syncing ScrollTrigger & Lenis dimensions
   ScrollTrigger.refresh();

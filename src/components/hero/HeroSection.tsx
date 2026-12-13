@@ -383,7 +383,12 @@ export const HeroSection: React.FC = () => {
           >
             <button
               type="button"
-              onClick={() => smoothScrollToElement('start-project')}
+              onClick={() => {
+                if (!smoothScrollToElement('start-project-form')) {
+                  smoothScrollToElement('start-project');
+                }
+                window.dispatchEvent(new CustomEvent('tiqnia:focus-order-form'));
+              }}
               className="group relative inline-flex h-11 items-center justify-center gap-2 overflow-hidden rounded-xl border border-[#7DD3FC]/50 bg-[#1D72E8] px-4.5 sm:px-6 text-xs sm:text-sm font-bold text-white shadow-[0_10px_28px_rgba(29,114,232,0.42)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#2580F5] hover:shadow-[0_14px_34px_rgba(56,189,248,0.5)] cursor-pointer whitespace-nowrap shrink-0"
             >
               <span

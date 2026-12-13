@@ -737,6 +737,22 @@ export function AppProvider({
     snapshot.settings.logoUrl,
   ]);
 
+  // Scroll to deep-linked hash target on initial page mount
+  useEffect(() => {
+    const rawHash = window.location.hash?.slice(1);
+    if (!rawHash) return;
+    const t = window.setTimeout(() => {
+      const resolvedId =
+        rawHash === 'start-project' && document.getElementById('start-project-form')
+          ? 'start-project-form'
+          : rawHash;
+      if (smoothScrollToElement(resolvedId) && resolvedId === 'start-project-form') {
+        window.dispatchEvent(new CustomEvent('tiqnia:focus-order-form'));
+      }
+    }, 120);
+    return () => window.clearTimeout(t);
+  }, []);
+
   const navigate = useCallback(
     (to: string) => {
       const parsed = new URL(to, window.location.origin);
@@ -752,13 +768,22 @@ export function AppProvider({
       const fullTarget = `${nextPathname}${parsed.search}${targetHash}`;
       const isSamePage = nextPathname === route && (parsed.search || '') === search;
 
+      const resolveHashId = (rawId: string) =>
+        rawId === 'start-project' && document.getElementById('start-project-form')
+          ? 'start-project-form'
+          : rawId;
+
       if (isSamePage) {
         if (targetHash) {
-          const targetId = targetHash.slice(1);
+          const targetId = resolveHashId(targetHash.slice(1));
           window.history.replaceState({}, '', fullTarget);
           if (targetId === 'hero') {
             smoothScrollToTop(false);
-          } else if (!smoothScrollToElement(targetId)) {
+          } else if (smoothScrollToElement(targetId)) {
+            if (targetId === 'start-project-form') {
+              window.dispatchEvent(new CustomEvent('tiqnia:focus-order-form'));
+            }
+          } else {
             smoothScrollToTop(false);
           }
         } else {
@@ -773,12 +798,17 @@ export function AppProvider({
       setSearch(parsed.search || '');
 
       if (targetHash) {
-        const targetId = targetHash.slice(1);
+        const rawTargetId = targetHash.slice(1);
         window.requestAnimationFrame(() => {
           window.requestAnimationFrame(() => {
+            const targetId = resolveHashId(rawTargetId);
             if (targetId === 'hero') {
               smoothScrollToTop(false);
-            } else if (!smoothScrollToElement(targetId)) {
+            } else if (smoothScrollToElement(targetId)) {
+              if (targetId === 'start-project-form') {
+                window.dispatchEvent(new CustomEvent('tiqnia:focus-order-form'));
+              }
+            } else {
               smoothScrollToTop(true);
             }
           });

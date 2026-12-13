@@ -76,6 +76,8 @@ export const HomeSections: React.FC = () => {
   const [starterOrg, setStarterOrg] = useState('');
   const [starterBrief, setStarterBrief] = useState('');
   const [starterErrors, setStarterErrors] = useState<StarterErrors>({});
+  const [formHighlighted, setFormHighlighted] = useState(false);
+  const highlightTimerRef = useRef<number | null>(null);
 
   const isRtl = lang === 'ar';
   const publishedServices = useMemo(() => services.filter((s) => s.isPublished), [services]);
@@ -189,6 +191,28 @@ export const HomeSections: React.FC = () => {
     });
   };
 
+  const triggerFormHighlight = () => {
+    setFormHighlighted(true);
+    if (highlightTimerRef.current) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+    highlightTimerRef.current = window.setTimeout(() => {
+      setFormHighlighted(false);
+      highlightTimerRef.current = null;
+    }, 1500);
+  };
+
+  useEffect(() => {
+    const onFocusForm = () => triggerFormHighlight();
+    window.addEventListener('tiqnia:focus-order-form', onFocusForm);
+    return () => {
+      window.removeEventListener('tiqnia:focus-order-form', onFocusForm);
+      if (highlightTimerRef.current) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
+
   const scrollToProjectStarter = (presetSlug?: string) => {
     if (presetSlug) {
       setSelectedServiceSlug(presetSlug);
@@ -200,7 +224,10 @@ export const HomeSections: React.FC = () => {
         lang,
       });
     }
-    smoothScrollToElement('start-project');
+    if (!smoothScrollToElement('start-project-form')) {
+      smoothScrollToElement('start-project');
+    }
+    triggerFormHighlight();
   };
 
   useEffect(() => {
@@ -1121,8 +1148,14 @@ export const HomeSections: React.FC = () => {
             </div>
 
             {/* Harmonized Obsidian-Cobalt Mandatory Project Starter Form */}
-            <div className="gsap-reveal lg:col-span-7">
-              <div className="rounded-2xl border border-[#56B4FF]/28 dark:border-white/[0.1] bg-[#081B33]/92 dark:bg-[#0C1424]/95 p-6 sm:p-8 shadow-[0_24px_64px_rgba(0,0,0,0.62)] backdrop-blur-md space-y-6">
+            <div id="start-project-form" className="scroll-mt-28 lg:col-span-7">
+              <div
+                className={`gsap-reveal rounded-2xl border bg-[#081B33]/92 dark:bg-[#0C1424]/95 p-6 sm:p-8 backdrop-blur-md space-y-6 transition-all duration-500 ${
+                  formHighlighted
+                    ? 'border-[#56B4FF] ring-2 ring-[#56B4FF]/45 shadow-[0_0_48px_rgba(56,189,248,0.34),0_24px_64px_rgba(0,0,0,0.62)]'
+                    : 'border-[#56B4FF]/28 dark:border-white/[0.1] shadow-[0_24px_64px_rgba(0,0,0,0.62)]'
+                }`}
+              >
                 <div className="space-y-1 border-b border-white/10 pb-4">
                   <h3 className="text-lg sm:text-xl font-bold text-white">
                     {isRtl

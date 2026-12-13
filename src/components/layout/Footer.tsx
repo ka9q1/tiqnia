@@ -91,10 +91,13 @@ export const Footer: React.FC = () => {
   const footerImageFilter = footerFilterParts.length > 0 ? footerFilterParts.join(' ') : undefined;
 
   const handleFooterBannerCta = () => {
-    if (window.location.pathname === '/' && document.getElementById('start-project')) {
+    if (window.location.pathname === '/' && document.getElementById('start-project-form')) {
+      smoothScrollToElement('start-project-form');
+      window.dispatchEvent(new CustomEvent('tiqnia:focus-order-form'));
+    } else if (window.location.pathname === '/' && document.getElementById('start-project')) {
       smoothScrollToElement('start-project');
     } else {
-      navigate('/contact');
+      navigate('/#start-project-form');
     }
   };
 
