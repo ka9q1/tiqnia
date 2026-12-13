@@ -10,6 +10,7 @@ import {
 import {
   CMS_BROADCAST_CHANNEL,
   CMS_LIVE_EVENT,
+  LOCAL_CACHE_KEY,
   fetchPublicCmsData,
   sanitizeSafeUrl,
   type CmsSnapshot,
@@ -299,8 +300,48 @@ export function AppProvider({
           .subscribe()
       : null;
 
+    // Instant 0ms same-browser cross-tab sync via localStorage 'storage' event (covers iOS Safari when BroadcastChannel sleeps)
+    const onStorageSync = (evt: StorageEvent) => {
+      if (evt.key !== LOCAL_CACHE_KEY || !evt.newValue) return;
+      try {
+        const parsed = JSON.parse(evt.newValue) as CmsSnapshot;
+        if (parsed && parsed.settings && parsed.content) {
+          setSnapshot(parsed);
+        }
+      } catch {
+        // fallback to silent Supabase fetch
+        void refreshCms(true);
+      }
+    };
+    window.addEventListener('storage', onStorageSync);
+
+    // Instant silent resync when returning to tab or refocusing window on phone/laptop
+    let lastFocusSync = 0;
+    const syncOnReturn = () => {
+      if (document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      if (now - lastFocusSync < 600) return;
+      lastFocusSync = now;
+      void refreshCms(true);
+    };
+    document.addEventListener('visibilitychange', syncOnReturn);
+    window.addEventListener('focus', syncOnReturn);
+
+    // Lightweight foreground sync every 7s on public pages so two separate devices (e.g. laptop Admin + phone Site) always stay live even if mobile carriers drop WebSockets
+    const foregroundPoll = !isAdminPortal
+      ? window.setInterval(() => {
+          if (document.visibilityState === 'visible') {
+            void refreshCms(true);
+          }
+        }, 7000)
+      : null;
+
     return () => {
       window.removeEventListener(CMS_LIVE_EVENT, onLiveEvent);
+      window.removeEventListener('storage', onStorageSync);
+      document.removeEventListener('visibilitychange', syncOnReturn);
+      window.removeEventListener('focus', syncOnReturn);
+      if (foregroundPoll !== null) window.clearInterval(foregroundPoll);
       channel?.close();
       eventSource?.close();
       if (realtimeDebounce !== null) window.clearTimeout(realtimeDebounce);
@@ -308,7 +349,7 @@ export function AppProvider({
         void sbClient.removeChannel(realtimeChannel);
       }
     };
-  }, [refreshCms]);
+  }, [refreshCms, isAdminPortal]);
 
   // Live OS prefers-color-scheme listener
   useEffect(() => {

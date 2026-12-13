@@ -222,6 +222,7 @@ export const DEFAULT_PAGE_CONTENT: PageContent = {
   /* Main Hero Visual Studio Defaults (preserves exact live 3D look until switched) */
   heroMode: '3d',
   heroBackdropUrl: '/src/assets/images/hero_studio_centerpiece_1796852141384.jpg',
+  heroMobileBackdropUrl: '/src/assets/images/hero_executive_mobile_1797138653651.jpg',
   heroBackdropOpacity: 12,
   heroBackdropBrightness: 100,
   heroBackdropContrast: 100,
@@ -229,6 +230,8 @@ export const DEFAULT_PAGE_CONTENT: PageContent = {
   heroOverlayOpacity: 100,
   heroOverlayColor: '#040B16',
   heroFocalPoint: 'center center',
+  heroMobileFocalPoint: 'center center',
+  heroMobileHeight: 'balanced',
   heroTextAlign: 'center',
   hero3DOpacity: 100,
   heroShow3D: true,
@@ -238,6 +241,7 @@ export const DEFAULT_PAGE_CONTENT: PageContent = {
   /* Independent Footer Hero Visual Studio Defaults (preserves exact classic look until switched) */
   footerHeroMode: 'classic',
   footerHeroImageUrl: '/src/assets/images/footer_horizon_pro_1797135584882.jpg',
+  footerHeroMobileImageUrl: '/src/assets/images/footer_horizon_mobile_1797138651331.jpg',
   footerHeroOpacity: 72,
   footerHeroBrightness: 95,
   footerHeroContrast: 105,
@@ -245,6 +249,7 @@ export const DEFAULT_PAGE_CONTENT: PageContent = {
   footerHeroOverlayOpacity: 70,
   footerHeroOverlayColor: '#040E1A',
   footerHeroFocalPoint: 'center center',
+  footerHeroMobileFocalPoint: 'center bottom',
   footerHeroShowBanner: false,
   footerHeroTitleAr: 'شريكك التقني الموثوق نحو مستقبل رقمي متكامل',
   footerHeroTitleEn: 'Your Trusted Technology Partner for a Resilient Digital Future',
@@ -262,7 +267,9 @@ export const DEFAULT_PAGE_CONTENT: PageContent = {
 };
 
 export const PRO_HERO_IMAGE_URL = '/src/assets/images/hero_executive_pro_1797135585290.jpg';
+export const PRO_HERO_MOBILE_IMAGE_URL = '/src/assets/images/hero_executive_mobile_1797138653651.jpg';
 export const PRO_FOOTER_HERO_IMAGE_URL = '/src/assets/images/footer_horizon_pro_1797135584882.jpg';
+export const PRO_FOOTER_HERO_MOBILE_IMAGE_URL = '/src/assets/images/footer_horizon_mobile_1797138651331.jpg';
 
 // 8 verified core services directly published on Advanced Technology's official Facebook page
 export const DEFAULT_SERVICES: ServiceItem[] = [
@@ -882,7 +889,7 @@ export const DEFAULT_MEDIA_ASSETS: MediaAsset[] = [
   },
   {
     id: 'med-hero-executive-pro',
-    name: 'صورة الهيرو الاحترافية — المقر التقني (Pro Hero)',
+    name: 'صورة الهيرو الاحترافية — المقر التقني (لابتوب 16:9)',
     url: '/src/assets/images/hero_executive_pro_1797135585290.jpg',
     category: 'hero',
     mimeType: 'image/jpeg',
@@ -890,12 +897,30 @@ export const DEFAULT_MEDIA_ASSETS: MediaAsset[] = [
     createdAt: '2026-12-12T00:00:00.000Z',
   },
   {
+    id: 'med-hero-executive-mobile',
+    name: 'صورة الهيرو الاحترافية — المقر التقني (هاتف 9:16)',
+    url: '/src/assets/images/hero_executive_mobile_1797138653651.jpg',
+    category: 'hero',
+    mimeType: 'image/jpeg',
+    licenseNote: 'Advanced Technology Studio Mobile Hero Photography',
+    createdAt: '2026-12-12T00:00:00.000Z',
+  },
+  {
     id: 'med-footer-horizon-pro',
-    name: 'صورة هيرو التذييل الاحترافية — الأفق المعماري (Footer Hero)',
+    name: 'صورة هيرو التذييل الاحترافية — الأفق المعماري (لابتوب 16:9)',
     url: '/src/assets/images/footer_horizon_pro_1797135584882.jpg',
     category: 'footer',
     mimeType: 'image/jpeg',
     licenseNote: 'Advanced Technology Studio Footer Photography',
+    createdAt: '2026-12-12T00:00:00.000Z',
+  },
+  {
+    id: 'med-footer-horizon-mobile',
+    name: 'صورة هيرو التذييل الاحترافية — الأفق المعماري (هاتف 9:16)',
+    url: '/src/assets/images/footer_horizon_mobile_1797138651331.jpg',
+    category: 'footer',
+    mimeType: 'image/jpeg',
+    licenseNote: 'Advanced Technology Studio Mobile Footer Photography',
     createdAt: '2026-12-12T00:00:00.000Z',
   },
   {

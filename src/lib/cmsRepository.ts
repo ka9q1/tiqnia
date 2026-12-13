@@ -16,6 +16,7 @@ import type {
   FocalPointValue,
   FooterHeroMode,
   GlobalThemeSettings,
+  HeroMobileHeight,
   HeroTextAlign,
   HeroVisualMode,
   InquiryItem,
@@ -32,7 +33,7 @@ import type {
   ThemeMode,
   ThemePreset,
 } from '../types/cms';
-import { getSupabaseClient, isSupabaseConfigured } from './supabaseClient';
+import { getSupabaseClient, getSupabaseConfig, isSupabaseConfigured } from './supabaseClient';
 import {
   DEFAULT_GLOBAL_THEME,
   DEFAULT_THEME_COLORS,
@@ -42,7 +43,7 @@ import {
   PUBLIC_THEME_ROUTES,
 } from './themeEngine';
 
-const LOCAL_CACHE_KEY = 'at_cms_preview_store_v1';
+export const LOCAL_CACHE_KEY = 'at_cms_preview_store_v1';
 const LOCAL_CACHE_VERSION = 7;
 export const CMS_LIVE_EVENT = 'at-cms-live-update';
 export const CMS_BROADCAST_CHANNEL = 'at_cms_live';
@@ -132,26 +133,36 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 export function broadcastSupabaseCmsChange(entity: string): void {
   const client = getSupabaseClient();
-  if (!client || !isSupabaseConfigured()) return;
+  const cfg = getSupabaseConfig();
+  if (!client || !isSupabaseConfigured() || !cfg.url || !cfg.anonKey) return;
+
   const payload = { entity, updatedAt: new Date().toISOString() };
-  for (const channelName of ['at_cms_realtime_v1', 'at_admin_realtime_v1']) {
+  const endpoint = `${cfg.url.replace(/\/+$/, '')}/realtime/v1/api/broadcast`;
+
+  // Use Supabase Realtime HTTP Broadcast API — delivers in <100ms across all open laptops & phones
+  // without colliding with or tearing down the active WebSocket listener channel
+  void (async () => {
     try {
-      const ch = client.channel(channelName);
-      ch.subscribe((status) => {
-        if (status === 'SUBSCRIBED') {
-          void ch
-            .send({ type: 'broadcast', event: 'cms_changed', payload })
-            .finally(() => {
-              setTimeout(() => {
-                void client.removeChannel(ch);
-              }, 300);
-            });
-        }
+      const { data } = await client.auth.getSession();
+      const bearer = data.session?.access_token || cfg.anonKey;
+      await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: cfg.anonKey,
+          Authorization: `Bearer ${bearer}`,
+        },
+        body: JSON.stringify({
+          messages: [
+            { topic: 'at_cms_realtime_v1', event: 'cms_changed', payload },
+            { topic: 'at_admin_realtime_v1', event: 'cms_changed', payload },
+          ],
+        }),
       });
     } catch {
-      // Ignore transient realtime broadcast errors
+      // Fallback gracefully — postgres_changes & visibility/foreground sync also cover updates
     }
-  }
+  })();
 }
 
 export function notifyLiveCmsUpdate(snapshot: CmsSnapshot): void {
@@ -305,6 +316,11 @@ function normalizeHeroTextAlign(raw: unknown, fallback: HeroTextAlign = 'center'
   return fallback;
 }
 
+function normalizeHeroMobileHeight(raw: unknown, fallback: HeroMobileHeight = 'balanced'): HeroMobileHeight {
+  if (raw === 'full' || raw === 'balanced' || raw === 'compact') return raw;
+  return fallback;
+}
+
 export function normalizeHeroAndFooterVisuals(
   raw: Partial<PageContent> | undefined,
   defaults: PageContent = DEFAULT_PAGE_CONTENT
@@ -321,8 +337,14 @@ export function normalizeHeroAndFooterVisuals(
       ? defaults.heroBackdropUrl
       : sanitizeSafeImageUrl(rawHeroUrl) || defaults.heroBackdropUrl;
 
+  const heroMobileBackdropUrl =
+    sanitizeSafeImageUrl(merged.heroMobileBackdropUrl || '') || defaults.heroMobileBackdropUrl;
+
   const footerHeroImageUrl =
     sanitizeSafeImageUrl(merged.footerHeroImageUrl || '') || defaults.footerHeroImageUrl;
+
+  const footerHeroMobileImageUrl =
+    sanitizeSafeImageUrl(merged.footerHeroMobileImageUrl || '') || defaults.footerHeroMobileImageUrl;
 
   const techShowcaseImageUrl =
     !merged.techShowcaseImageUrl ||
@@ -336,6 +358,7 @@ export function normalizeHeroAndFooterVisuals(
     heroMode,
     heroShow3D: heroMode !== 'photo',
     heroBackdropUrl,
+    heroMobileBackdropUrl,
     heroBackdropOpacity: clampInt(raw?.heroBackdropOpacity, 0, 100, defaults.heroBackdropOpacity ?? 12),
     heroBackdropBrightness: clampInt(raw?.heroBackdropBrightness, 40, 160, defaults.heroBackdropBrightness ?? 100),
     heroBackdropContrast: clampInt(raw?.heroBackdropContrast, 60, 150, defaults.heroBackdropContrast ?? 100),
@@ -343,6 +366,11 @@ export function normalizeHeroAndFooterVisuals(
     heroOverlayOpacity: clampInt(raw?.heroOverlayOpacity, 0, 100, defaults.heroOverlayOpacity ?? 100),
     heroOverlayColor: normalizeHexColor(raw?.heroOverlayColor, defaults.heroOverlayColor || '#040B16'),
     heroFocalPoint: normalizeFocalPoint(raw?.heroFocalPoint, defaults.heroFocalPoint || 'center center'),
+    heroMobileFocalPoint: normalizeFocalPoint(
+      raw?.heroMobileFocalPoint,
+      defaults.heroMobileFocalPoint || 'center center'
+    ),
+    heroMobileHeight: normalizeHeroMobileHeight(raw?.heroMobileHeight, defaults.heroMobileHeight || 'balanced'),
     heroTextAlign: normalizeHeroTextAlign(raw?.heroTextAlign, defaults.heroTextAlign || 'center'),
     hero3DOpacity: clampInt(raw?.hero3DOpacity, 20, 100, defaults.hero3DOpacity ?? 100),
     heroShowEyebrow: typeof raw?.heroShowEyebrow === 'boolean' ? raw.heroShowEyebrow : defaults.heroShowEyebrow !== false,
@@ -352,6 +380,7 @@ export function normalizeHeroAndFooterVisuals(
       typeof raw?.heroShowScrollCue === 'boolean' ? raw.heroShowScrollCue : defaults.heroShowScrollCue !== false,
     footerHeroMode,
     footerHeroImageUrl,
+    footerHeroMobileImageUrl,
     footerHeroOpacity: clampInt(raw?.footerHeroOpacity, 0, 100, defaults.footerHeroOpacity ?? 72),
     footerHeroBrightness: clampInt(raw?.footerHeroBrightness, 40, 160, defaults.footerHeroBrightness ?? 95),
     footerHeroContrast: clampInt(raw?.footerHeroContrast, 60, 150, defaults.footerHeroContrast ?? 105),
@@ -359,6 +388,10 @@ export function normalizeHeroAndFooterVisuals(
     footerHeroOverlayOpacity: clampInt(raw?.footerHeroOverlayOpacity, 0, 100, defaults.footerHeroOverlayOpacity ?? 70),
     footerHeroOverlayColor: normalizeHexColor(raw?.footerHeroOverlayColor, defaults.footerHeroOverlayColor || '#040E1A'),
     footerHeroFocalPoint: normalizeFocalPoint(raw?.footerHeroFocalPoint, defaults.footerHeroFocalPoint || 'center center'),
+    footerHeroMobileFocalPoint: normalizeFocalPoint(
+      raw?.footerHeroMobileFocalPoint,
+      defaults.footerHeroMobileFocalPoint || 'center bottom'
+    ),
     footerHeroShowBanner:
       typeof raw?.footerHeroShowBanner === 'boolean'
         ? raw.footerHeroShowBanner

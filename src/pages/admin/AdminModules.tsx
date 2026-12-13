@@ -95,23 +95,25 @@ export const ContentModule: React.FC<ModuleSharedProps> = ({ actor, notify }) =>
     setDraft((prev) => ({ ...prev, ...patch }));
   };
 
-  const instantSaveDraft = async (nextDraft: PageContent, successMessage?: string) => {
-    setSaving(true);
+  const instantSaveDraft = async (nextDraft: PageContent, successMessage?: string, silent = false) => {
+    if (!silent) setSaving(true);
     setDraft(nextDraft);
     const res = await savePageContent(nextDraft, actor);
-    setSaving(false);
+    if (!silent) setSaving(false);
     if (!res.ok) {
       notify(res.error || 'Error saving content', true);
       return;
     }
     setDirty(false);
     await refreshCms();
-    notify(
-      successMessage ||
-        (lang === 'ar'
-          ? 'تم حفظ الإعدادات وتطبيقها مباشرة على الموقع.'
-          : 'Settings saved and applied live.')
-    );
+    if (!silent) {
+      notify(
+        successMessage ||
+          (lang === 'ar'
+            ? 'تم حفظ الإعدادات وتطبيقها مباشرة على الموقع.'
+            : 'Settings saved and applied live.')
+      );
+    }
   };
 
   const instantSaveImageField = async (

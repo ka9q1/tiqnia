@@ -51,6 +51,7 @@ export interface SiteSettings {
 export type HeroVisualMode = '3d' | 'photo' | 'hybrid';
 export type FooterHeroMode = 'classic' | 'photo' | 'hybrid';
 export type HeroTextAlign = 'center' | 'start';
+export type HeroMobileHeight = 'full' | 'balanced' | 'compact';
 export type FocalPointValue =
   | 'left top'
   | 'center top'
@@ -112,6 +113,7 @@ export interface PageContent {
   /* Main Hero Visual Studio */
   heroMode?: HeroVisualMode;
   heroBackdropUrl?: string;
+  heroMobileBackdropUrl?: string;
   heroBackdropOpacity?: number;
   heroBackdropBrightness?: number;
   heroBackdropContrast?: number;
@@ -119,6 +121,8 @@ export interface PageContent {
   heroOverlayOpacity?: number;
   heroOverlayColor?: string;
   heroFocalPoint?: FocalPointValue;
+  heroMobileFocalPoint?: FocalPointValue;
+  heroMobileHeight?: HeroMobileHeight;
   heroTextAlign?: HeroTextAlign;
   hero3DOpacity?: number;
   heroShow3D?: boolean;
@@ -128,6 +132,7 @@ export interface PageContent {
   /* Independent Footer Hero Visual Studio */
   footerHeroMode?: FooterHeroMode;
   footerHeroImageUrl?: string;
+  footerHeroMobileImageUrl?: string;
   footerHeroOpacity?: number;
   footerHeroBrightness?: number;
   footerHeroContrast?: number;
@@ -135,6 +140,7 @@ export interface PageContent {
   footerHeroOverlayOpacity?: number;
   footerHeroOverlayColor?: string;
   footerHeroFocalPoint?: FocalPointValue;
+  footerHeroMobileFocalPoint?: FocalPointValue;
   footerHeroShowBanner?: boolean;
   footerHeroTitleAr?: string;
   footerHeroTitleEn?: string;

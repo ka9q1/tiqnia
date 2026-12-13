@@ -1,9 +1,9 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, Globe, Mail, MapPin } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { smoothScrollToElement } from '../../lib/smoothScroll';
 import { TechPattern } from '../backgrounds/TechPatterns';
-import { PRO_FOOTER_HERO_IMAGE_URL } from '../../data/defaultSeed';
+import { PRO_FOOTER_HERO_IMAGE_URL, PRO_FOOTER_HERO_MOBILE_IMAGE_URL } from '../../data/defaultSeed';
 
 function hexToRgba(hex: string, alpha: number): string {
   const cleaned = hex.replace('#', '');
@@ -18,6 +18,18 @@ function hexToRgba(hex: string, alpha: number): string {
 
 export const Footer: React.FC = () => {
   const { lang, toggleLang, navigate, settings, content } = useApp();
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)').matches : false
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)');
+    const sync = () => setIsMobileViewport(mq.matches);
+    sync();
+    mq.addEventListener?.('change', sync);
+    return () => mq.removeEventListener?.('change', sync);
+  }, []);
+
   const isRtl = lang === 'ar';
   const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
 
@@ -29,15 +41,21 @@ export const Footer: React.FC = () => {
     { path: '/contact', labelAr: 'تواصل معنا', labelEn: 'Contact' },
   ];
 
-  // Independent Footer Hero Studio settings
+  // Independent Footer Hero Studio settings (Desktop 16:9 + Mobile 9:16 aware)
   const footerMode =
     content.footerHeroMode === 'photo' || content.footerHeroMode === 'hybrid'
       ? content.footerHeroMode
       : 'classic';
   const isHeroFooter = footerMode !== 'classic';
 
+  const desktopFooterImg = content.footerHeroImageUrl || PRO_FOOTER_HERO_IMAGE_URL;
+  const mobileFooterImg =
+    content.footerHeroMobileImageUrl || PRO_FOOTER_HERO_MOBILE_IMAGE_URL || desktopFooterImg;
+
   const footerImgSrc = isHeroFooter
-    ? content.footerHeroImageUrl || PRO_FOOTER_HERO_IMAGE_URL
+    ? isMobileViewport
+      ? mobileFooterImg
+      : desktopFooterImg
     : content.ctaBackdropUrl || '/src/assets/images/cta_tech_horizon_1796781055521.jpg';
 
   const footerOpacity =
@@ -61,7 +79,9 @@ export const Footer: React.FC = () => {
       ? Math.max(0, Math.min(100, content.footerHeroOverlayOpacity)) / 100
       : 0.7;
   const footerOverlayColor = content.footerHeroOverlayColor || '#040E1A';
-  const footerFocalPoint = content.footerHeroFocalPoint || 'center center';
+  const footerFocalPoint = isMobileViewport
+    ? content.footerHeroMobileFocalPoint || content.footerHeroFocalPoint || 'center bottom'
+    : content.footerHeroFocalPoint || 'center center';
   const showFooterBanner = Boolean(content.footerHeroShowBanner);
 
   const footerFilterParts: string[] = [];
@@ -80,7 +100,7 @@ export const Footer: React.FC = () => {
 
   return (
     <footer className="relative overflow-hidden border-t border-white/10 dark:border-white/[0.07] bg-[#040E1A] dark:bg-[#04070E] text-[#CBD5E1]">
-      {/* Backdrop Layer: Classic Subtle Horizon OR Independent Full-Bleed Pro Footer Hero */}
+      {/* Backdrop Layer: Classic Subtle Horizon OR Independent Responsive Desktop/Mobile Pro Footer Hero */}
       {isHeroFooter ? (
         <>
           <img
@@ -106,11 +126,14 @@ export const Footer: React.FC = () => {
                 footerMode === 'hybrid'
                   ? `radial-gradient(ellipse 80% 55% at 50% 0%, rgba(56, 189, 248, 0.22) 0%, ${hexToRgba(
                       footerOverlayColor,
-                      0.68
+                      isMobileViewport ? 0.74 : 0.68
                     )} 48%, ${hexToRgba(footerOverlayColor, 0.96)} 100%)`
-                  : `linear-gradient(180deg, ${hexToRgba(footerOverlayColor, 0.72)} 0%, ${hexToRgba(
+                  : `linear-gradient(180deg, ${hexToRgba(
                       footerOverlayColor,
-                      0.62
+                      isMobileViewport ? 0.78 : 0.72
+                    )} 0%, ${hexToRgba(
+                      footerOverlayColor,
+                      isMobileViewport ? 0.68 : 0.62
                     )} 46%, ${hexToRgba(footerOverlayColor, 0.96)} 100%)`,
             }}
           />
@@ -136,17 +159,17 @@ export const Footer: React.FC = () => {
         </>
       )}
 
-      <div className="relative z-10 mx-auto max-w-7xl px-4 py-12 sm:py-16 sm:px-6 lg:px-8">
+      <div className="relative z-10 mx-auto max-w-7xl px-5 py-11 sm:py-16 sm:px-6 lg:px-8">
         {/* Optional Independent Footer Hero Banner */}
         {showFooterBanner && (
-          <div className="mb-10 sm:mb-12 flex flex-col items-start justify-between gap-6 border-b border-white/15 pb-8 sm:pb-10 lg:flex-row lg:items-center">
-            <div className="max-w-2xl space-y-2.5">
-              <h2 className="text-balance text-xl sm:text-2xl lg:text-[1.75rem] font-extrabold leading-snug text-white [text-shadow:0_2px_16px_rgba(3,7,18,0.85)]">
+          <div className="mb-9 sm:mb-12 flex flex-col items-start justify-between gap-5 sm:gap-6 border-b border-white/15 pb-7 sm:pb-10 lg:flex-row lg:items-center">
+            <div className="max-w-2xl space-y-2">
+              <h2 className="text-balance text-lg sm:text-2xl lg:text-[1.75rem] font-extrabold leading-snug text-white [text-shadow:0_2px_16px_rgba(3,7,18,0.85)]">
                 {isRtl
                   ? content.footerHeroTitleAr || 'شريكك التقني الموثوق نحو مستقبل رقمي متكامل'
                   : content.footerHeroTitleEn || 'Your Trusted Technology Partner for a Resilient Digital Future'}
               </h2>
-              <p className="text-sm sm:text-base leading-relaxed text-[#E2E8F0] [text-shadow:0_1px_10px_rgba(3,7,18,0.8)]">
+              <p className="text-xs sm:text-base leading-relaxed text-[#E2E8F0] [text-shadow:0_1px_10px_rgba(3,7,18,0.8)]">
                 {isRtl
                   ? content.footerHeroSubtitleAr ||
                     'نبني معكم المواقع والأنظمة والبنية التحتية الذكية بأعلى معايير الجودة والاستدامة.'
@@ -157,7 +180,7 @@ export const Footer: React.FC = () => {
             <button
               type="button"
               onClick={handleFooterBannerCta}
-              className="group inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[#7DD3FC]/50 bg-[#1D72E8] px-6 text-xs sm:text-sm font-bold text-white shadow-[0_10px_28px_rgba(29,114,232,0.42)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#2580F5] cursor-pointer whitespace-nowrap shrink-0"
+              className="group inline-flex h-11 w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-[#7DD3FC]/50 bg-[#1D72E8] px-6 text-xs sm:text-sm font-bold text-white shadow-[0_10px_28px_rgba(29,114,232,0.42)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#2580F5] cursor-pointer whitespace-nowrap shrink-0"
             >
               <span>
                 {isRtl

@@ -4,6 +4,7 @@ import gsap from 'gsap';
 import { useApp } from '../../context/AppContext';
 import { smoothScrollToElement } from '../../lib/smoothScroll';
 import { WaveDivider } from '../backgrounds/TechPatterns';
+import { PRO_HERO_MOBILE_IMAGE_URL } from '../../data/defaultSeed';
 import heroBackdropImg from '../../assets/images/hero_studio_centerpiece_1796852141384.jpg';
 
 const HeroEmblem3D = lazy(() =>
@@ -100,10 +101,21 @@ export const HeroSection: React.FC = () => {
   const { lang, navigate, content, lowBandwidthMode, isDark } = useApp();
   const [webglFailed, setWebglFailed] = useState(false);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)').matches : false
+  );
   const heroCopyRef = useRef<HTMLDivElement | null>(null);
 
   const isRtl = lang === 'ar';
   const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)');
+    const sync = () => setIsMobileViewport(mq.matches);
+    sync();
+    mq.addEventListener?.('change', sync);
+    return () => mq.removeEventListener?.('change', sync);
+  }, []);
 
   // Resolve active Hero mode ('3d' | 'photo' | 'hybrid')
   const heroMode =
@@ -114,7 +126,15 @@ export const HeroSection: React.FC = () => {
       : '3d';
 
   const show3D = heroMode !== 'photo' && !prefersReducedMotion && !webglFailed;
-  const resolvedBackdropSrc = content.heroBackdropUrl || heroBackdropImg;
+
+  // Responsive Desktop (16:9) vs Mobile (9:16) image & focal point
+  const desktopBackdropSrc = content.heroBackdropUrl || heroBackdropImg;
+  const mobileBackdropSrc =
+    heroMode === '3d'
+      ? content.heroBackdropUrl || heroBackdropImg
+      : content.heroMobileBackdropUrl || PRO_HERO_MOBILE_IMAGE_URL || desktopBackdropSrc;
+  const resolvedBackdropSrc = isMobileViewport ? mobileBackdropSrc : desktopBackdropSrc;
+
   const resolvedImageOpacity =
     typeof content.heroBackdropOpacity === 'number'
       ? Math.max(0, Math.min(100, content.heroBackdropOpacity)) / 100
@@ -140,7 +160,9 @@ export const HeroSection: React.FC = () => {
       ? Math.max(0, Math.min(100, content.heroOverlayOpacity)) / 100
       : 1;
   const resolvedOverlayColor = content.heroOverlayColor || '#040B16';
-  const resolvedFocalPoint = content.heroFocalPoint || 'center center';
+  const resolvedFocalPoint = isMobileViewport
+    ? content.heroMobileFocalPoint || content.heroFocalPoint || 'center center'
+    : content.heroFocalPoint || 'center center';
   const resolvedTextAlign = content.heroTextAlign === 'start' ? 'start' : 'center';
   const resolved3DOpacity =
     typeof content.hero3DOpacity === 'number'
@@ -152,7 +174,18 @@ export const HeroSection: React.FC = () => {
   const showHighlights = content.heroShowHighlights !== false;
   const showScrollCue = content.heroShowScrollCue !== false;
 
-  const isStartAligned = resolvedTextAlign === 'start';
+  // Responsive mobile height class (preserves 100svh on 3D mode & desktop; lets Pro Photo/Hybrid scale cleanly on phones)
+  const mobileHeightPref = content.heroMobileHeight || 'balanced';
+  const heroHeightClass =
+    heroMode === '3d' || mobileHeightPref === 'full'
+      ? 'min-h-[100svh]'
+      : mobileHeightPref === 'compact'
+      ? 'min-h-[70svh] sm:min-h-[100svh]'
+      : 'min-h-[82svh] sm:min-h-[100svh]';
+
+  // On narrow portrait phones, editorial start alignment adapts gracefully while keeping full readability
+  const isStartAlignedDesktop = resolvedTextAlign === 'start';
+  const isStartAlignedNow = isStartAlignedDesktop && !isMobileViewport;
   const handleWebglFallback = useCallback(() => setWebglFailed(true), []);
 
   const imageFilterParts: string[] = [];
@@ -167,7 +200,7 @@ export const HeroSection: React.FC = () => {
           resolvedOverlayColor,
           0.56
         )} 44%, ${hexToRgba(resolvedOverlayColor, 0.96)} 86%)`
-      : isStartAligned
+      : isStartAlignedNow
       ? `linear-gradient(${isRtl ? '270deg' : '90deg'}, ${hexToRgba(
           resolvedOverlayColor,
           0.88
@@ -178,10 +211,10 @@ export const HeroSection: React.FC = () => {
           resolvedOverlayColor,
           0.18
         )} 45%, ${hexToRgba(resolvedOverlayColor, 0.82)} 100%)`
-      : `linear-gradient(180deg, ${hexToRgba(resolvedOverlayColor, 0.52)} 0%, ${hexToRgba(
+      : `linear-gradient(180deg, ${hexToRgba(resolvedOverlayColor, isMobileViewport ? 0.6 : 0.52)} 0%, ${hexToRgba(
           resolvedOverlayColor,
-          0.34
-        )} 46%, ${hexToRgba(resolvedOverlayColor, 0.86)} 100%)`;
+          isMobileViewport ? 0.36 : 0.34
+        )} 46%, ${hexToRgba(resolvedOverlayColor, 0.88)} 100%)`;
 
   const eyebrowText = sanitizeHeroEyebrow(
     isRtl ? content.heroEyebrowAr : content.heroEyebrowEn,
@@ -225,16 +258,16 @@ export const HeroSection: React.FC = () => {
     <section
       id="hero"
       aria-labelledby="hero-title"
-      className="surface-dark relative isolate flex min-h-[100svh] w-full flex-col justify-between overflow-hidden bg-[#030712] text-[#F8FAFC]"
+      className={`surface-dark relative isolate flex ${heroHeightClass} w-full flex-col justify-between overflow-hidden bg-[#030712] text-[#F8FAFC]`}
     >
-      {/* Layer 0: Atmospheric / Pro Photographic Hero Backdrop */}
+      {/* Layer 0: Responsive Desktop (16:9) & Mobile (9:16) Hero Backdrop */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
         <img
           src={resolvedBackdropSrc}
           alt=""
           referrerPolicy="no-referrer"
-          width={1920}
-          height={1080}
+          width={isMobileViewport ? 1080 : 1920}
+          height={isMobileViewport ? 1920 : 1080}
           loading="eager"
           decoding="async"
           style={{
@@ -268,49 +301,49 @@ export const HeroSection: React.FC = () => {
         </div>
       )}
 
-      {/* Layer 2: Measured Reading Scrim + Edge Vignette — Guarantees >=4.5:1 Contrast Across Any Photo */}
+      {/* Layer 2: Measured Reading Scrim + Edge Vignette — Guarantees >=4.5:1 Contrast Across Any Phone & Desktop Photo */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 z-[3] transition-opacity duration-300"
         style={{
           opacity: heroMode === '3d' ? resolvedOverlayOpacity : Math.max(0.35, resolvedOverlayOpacity),
-          background: isStartAligned
+          background: isStartAlignedNow
             ? `linear-gradient(180deg, ${hexToRgba(resolvedOverlayColor, 0.28)} 0%, transparent 24%, transparent 74%, ${hexToRgba(
                 resolvedOverlayColor,
                 0.76
               )} 100%)`
-            : `radial-gradient(ellipse 68% 46% at 50% 48%, ${hexToRgba(
+            : `radial-gradient(ellipse ${isMobileViewport ? '88% 54%' : '68% 46%'} at 50% 48%, ${hexToRgba(
                 resolvedOverlayColor,
-                heroMode === 'photo' ? 0.52 : 0.72
+                heroMode === 'photo' ? 0.56 : 0.72
               )} 0%, ${hexToRgba(
                 resolvedOverlayColor,
-                heroMode === 'photo' ? 0.28 : 0.42
-              )} 48%, transparent 82%), linear-gradient(180deg, ${hexToRgba(
+                heroMode === 'photo' ? 0.3 : 0.42
+              )} 52%, transparent 86%), linear-gradient(180deg, ${hexToRgba(
                 resolvedOverlayColor,
-                0.24
-              )} 0%, transparent 24%, transparent 74%, ${hexToRgba(resolvedOverlayColor, 0.72)} 100%)`,
+                0.28
+              )} 0%, transparent 24%, transparent 72%, ${hexToRgba(resolvedOverlayColor, 0.78)} 100%)`,
         }}
       />
 
-      {/* Layer 3: Executive Hero Composition (Centered or Editorial Start-Aligned) */}
+      {/* Layer 3: Executive Hero Composition (Mobile-Harmonized & Desktop Centered / Editorial Start) */}
       <div
-        className={`relative z-10 mx-auto flex w-full flex-1 flex-col justify-center px-4 pt-28 pb-8 sm:px-8 sm:pt-32 sm:pb-12 ${
-          isStartAligned ? 'max-w-7xl items-start text-start' : 'max-w-4xl items-center text-center'
+        className={`relative z-10 mx-auto flex w-full flex-1 flex-col justify-center px-5 pt-24 pb-6 sm:px-8 sm:pt-32 sm:pb-12 ${
+          isStartAlignedNow ? 'max-w-7xl items-start text-start' : 'max-w-4xl items-center text-center'
         }`}
       >
-        <div ref={heroCopyRef} className={`w-full ${isStartAligned ? 'max-w-2xl' : 'max-w-2xl'}`}>
+        <div ref={heroCopyRef} className="w-full max-w-2xl">
           {/* Quiet Minimal Eyebrow */}
           {showEyebrow && (
             <div
-              className={`hero-reveal mb-3.5 sm:mb-4 flex items-center gap-2.5 ${
-                isStartAligned ? 'justify-start' : 'justify-center'
+              className={`hero-reveal mb-3 sm:mb-4 flex items-center gap-2 sm:gap-2.5 ${
+                isStartAlignedNow ? 'justify-start' : 'justify-center'
               }`}
             >
-              <span aria-hidden="true" className="h-px w-6 bg-[#56B4FF]/70" />
+              <span aria-hidden="true" className="h-px w-5 sm:w-6 bg-[#56B4FF]/70" />
               <p className="text-[11px] sm:text-xs font-semibold tracking-wide text-[#BAE6FD] [text-shadow:0_2px_10px_rgba(3,7,18,0.95)]">
                 {eyebrowText}
               </p>
-              {!isStartAligned && <span aria-hidden="true" className="h-px w-6 bg-[#56B4FF]/70" />}
+              {!isStartAlignedNow && <span aria-hidden="true" className="h-px w-5 sm:w-6 bg-[#56B4FF]/70" />}
             </div>
           )}
 
@@ -331,17 +364,21 @@ export const HeroSection: React.FC = () => {
             )}
           </h1>
 
-          {/* Subtitle shown cleanly in Editorial Pro Photo start-aligned mode if present */}
-          {heroMode === 'photo' && isStartAligned && (isRtl ? content.heroSubtitleAr : content.heroSubtitleEn) && (
-            <p className="hero-reveal mt-4 max-w-xl text-sm sm:text-base leading-relaxed text-[#E2E8F0] [text-shadow:0_2px_12px_rgba(3,7,18,0.92)]">
+          {/* Subtitle shown cleanly in Editorial Pro Photo start-aligned mode */}
+          {heroMode === 'photo' && isStartAlignedDesktop && (isRtl ? content.heroSubtitleAr : content.heroSubtitleEn) && (
+            <p
+              className={`hero-reveal mt-3.5 max-w-xl text-xs sm:text-base leading-relaxed text-[#E2E8F0] [text-shadow:0_2px_12px_rgba(3,7,18,0.92)] ${
+                isStartAlignedNow ? '' : 'mx-auto'
+              }`}
+            >
               {isRtl ? content.heroSubtitleAr : content.heroSubtitleEn}
             </p>
           )}
 
-          {/* Compact Side-by-Side Actions on Mobile & Desktop */}
+          {/* Responsive Actions on Mobile & Desktop */}
           <div
             className={`hero-reveal mt-5 sm:mt-7 flex flex-row flex-wrap items-center gap-2.5 sm:gap-3 ${
-              isStartAligned ? 'justify-start' : 'justify-center'
+              isStartAlignedNow ? 'justify-start' : 'justify-center'
             }`}
           >
             <button
@@ -377,10 +414,10 @@ export const HeroSection: React.FC = () => {
 
           {/* Responsive Highlights Strip */}
           {showHighlights && (
-            <div className={`hero-reveal mt-5 sm:mt-7 max-w-xl sm:max-w-2xl ${isStartAligned ? '' : 'mx-auto'}`}>
+            <div className={`hero-reveal mt-5 sm:mt-7 max-w-xl sm:max-w-2xl ${isStartAlignedNow ? '' : 'mx-auto'}`}>
               <div
                 className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 sm:gap-3.5 ${
-                  isStartAligned ? 'justify-start' : 'justify-center'
+                  isStartAlignedNow ? 'justify-start' : 'justify-center'
                 }`}
               >
                 {HERO_HIGHLIGHTS.map((item, idx) => (

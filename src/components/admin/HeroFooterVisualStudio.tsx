@@ -1,21 +1,31 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlignCenter,
   AlignLeft,
   AlignRight,
   Box,
+  Check,
   Image as ImageIcon,
   Layers,
+  Loader2,
+  Monitor,
   RotateCcw,
   Save,
+  Smartphone,
   Sparkles,
 } from 'lucide-react';
 import { ImageSlotField } from './ImageSlotField';
-import { PRO_FOOTER_HERO_IMAGE_URL, PRO_HERO_IMAGE_URL } from '../../data/defaultSeed';
+import {
+  PRO_FOOTER_HERO_IMAGE_URL,
+  PRO_FOOTER_HERO_MOBILE_IMAGE_URL,
+  PRO_HERO_IMAGE_URL,
+  PRO_HERO_MOBILE_IMAGE_URL,
+} from '../../data/defaultSeed';
 import type {
   AdminRole,
   FocalPointValue,
   FooterHeroMode,
+  HeroMobileHeight,
   HeroTextAlign,
   HeroVisualMode,
   PageContent,
@@ -28,7 +38,7 @@ interface HeroFooterVisualStudioProps {
   actor: { email: string; role: AdminRole };
   notify: (msg: string, isError?: boolean) => void;
   onPatchDraft: (patch: Partial<PageContent>) => void;
-  onInstantSave: (nextDraft: PageContent, successMessage?: string) => Promise<void>;
+  onInstantSave: (nextDraft: PageContent, successMessage?: string, silent?: boolean) => Promise<void>;
 }
 
 const FOCAL_GRID: { value: FocalPointValue; labelAr: string; labelEn: string }[] = [
@@ -51,50 +61,32 @@ const OVERLAY_SWATCHES = [
   { hex: '#0A192F', ar: 'ياقوتي داكن', en: 'Sapphire Dark' },
 ];
 
-const HERO_CURATED_IMAGES = [
-  {
-    url: PRO_HERO_IMAGE_URL,
-    labelAr: 'المقر التقني (احترافي)',
-    labelEn: 'Executive HQ (Pro)',
-  },
-  {
-    url: '/src/assets/images/hero_studio_centerpiece_1796852141384.jpg',
-    labelAr: 'استوديو 3D الأساسي',
-    labelEn: 'Studio Centerpiece',
-  },
-  {
-    url: '/src/assets/images/digital_platform_showcase_1796945678659.jpg',
-    labelAr: 'منظومة المنصات',
-    labelEn: 'Digital Platform',
-  },
-  {
-    url: '/src/assets/images/cta_tech_horizon_1796781055521.jpg',
-    labelAr: 'الأفق التقني',
-    labelEn: 'Tech Horizon',
-  },
+const HERO_DESKTOP_CURATED = [
+  { url: PRO_HERO_IMAGE_URL, labelAr: 'المقر التقني (16:9)', labelEn: 'Executive HQ (16:9)' },
+  { url: '/src/assets/images/hero_studio_centerpiece_1796852141384.jpg', labelAr: 'استوديو 3D الأساسي', labelEn: 'Studio Centerpiece' },
+  { url: '/src/assets/images/digital_platform_showcase_1796945678659.jpg', labelAr: 'منظومة المنصات', labelEn: 'Digital Platform' },
+  { url: '/src/assets/images/cta_tech_horizon_1796781055521.jpg', labelAr: 'الأفق التقني', labelEn: 'Tech Horizon' },
 ];
 
-const FOOTER_CURATED_IMAGES = [
-  {
-    url: PRO_FOOTER_HERO_IMAGE_URL,
-    labelAr: 'أفق معماري ليلي (احترافي)',
-    labelEn: 'Twilight Skyline (Pro)',
-  },
-  {
-    url: '/src/assets/images/cta_tech_horizon_1796781055521.jpg',
-    labelAr: 'الأفق الكلاسيكي',
-    labelEn: 'Classic Horizon',
-  },
-  {
-    url: PRO_HERO_IMAGE_URL,
-    labelAr: 'المقر التقني',
-    labelEn: 'Executive HQ',
-  },
-  {
-    url: '/src/assets/images/service_network_datacenter_1796781054805.jpg',
-    labelAr: 'مركز البيانات',
-    labelEn: 'Data Center',
-  },
+const HERO_MOBILE_CURATED = [
+  { url: PRO_HERO_MOBILE_IMAGE_URL, labelAr: 'برج التقنية (9:16)', labelEn: 'Tech Tower (9:16)' },
+  { url: PRO_FOOTER_HERO_MOBILE_IMAGE_URL, labelAr: 'الأفق المعماري (9:16)', labelEn: 'Skyline (9:16)' },
+  { url: PRO_HERO_IMAGE_URL, labelAr: 'المقر التقني', labelEn: 'Executive HQ' },
+  { url: '/src/assets/images/hero_studio_centerpiece_1796852141384.jpg', labelAr: 'خلفية 3D', labelEn: '3D Backdrop' },
+];
+
+const FOOTER_DESKTOP_CURATED = [
+  { url: PRO_FOOTER_HERO_IMAGE_URL, labelAr: 'أفق معماري (16:9)', labelEn: 'Twilight Skyline (16:9)' },
+  { url: '/src/assets/images/cta_tech_horizon_1796781055521.jpg', labelAr: 'الأفق الكلاسيكي', labelEn: 'Classic Horizon' },
+  { url: PRO_HERO_IMAGE_URL, labelAr: 'المقر التقني', labelEn: 'Executive HQ' },
+  { url: '/src/assets/images/service_network_datacenter_1796781054805.jpg', labelAr: 'مركز البيانات', labelEn: 'Data Center' },
+];
+
+const FOOTER_MOBILE_CURATED = [
+  { url: PRO_FOOTER_HERO_MOBILE_IMAGE_URL, labelAr: 'الأفق المعماري (9:16)', labelEn: 'Twilight Skyline (9:16)' },
+  { url: PRO_HERO_MOBILE_IMAGE_URL, labelAr: 'برج التقنية (9:16)', labelEn: 'Tech Tower (9:16)' },
+  { url: PRO_FOOTER_HERO_IMAGE_URL, labelAr: 'أفق عريض', labelEn: 'Wide Horizon' },
+  { url: '/src/assets/images/cta_tech_horizon_1796781055521.jpg', labelAr: 'الأفق الكلاسيكي', labelEn: 'Classic Horizon' },
 ];
 
 function hexToRgba(hex: string, alpha: number): string {
@@ -144,7 +136,7 @@ interface FocalGridProps {
 
 const FocalPointPicker: React.FC<FocalGridProps> = ({ label, value, lang, onChange }) => (
   <div className="space-y-1.5">
-    <div className="flex items-center justify-between text-xs">
+    <div className="flex items-center justify-between text-xs gap-2">
       <span className="font-semibold text-[#0F172A] dark:text-[#E2E8F0]">{label}</span>
       <span className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
         {FOCAL_GRID.find((f) => f.value === value)?.[lang === 'ar' ? 'labelAr' : 'labelEn'] || value}
@@ -187,6 +179,50 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
   onInstantSave,
 }) => {
   const isRtl = lang === 'ar';
+  const [heroDevice, setHeroDevice] = useState<'desktop' | 'mobile'>('desktop');
+  const [footerDevice, setFooterDevice] = useState<'desktop' | 'mobile'>('desktop');
+  const [syncState, setSyncState] = useState<'idle' | 'syncing' | 'synced'>('idle');
+  const debounceTimerRef = useRef<number | null>(null);
+  const syncedResetRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current !== null) window.clearTimeout(debounceTimerRef.current);
+      if (syncedResetRef.current !== null) window.clearTimeout(syncedResetRef.current);
+    };
+  }, []);
+
+  // Push change immediately to Supabase (mode buttons, toggles, focal points, swatches, curated images)
+  const applyImmediate = (patch: Partial<PageContent>) => {
+    const nextDraft: PageContent = { ...draft, ...patch };
+    onPatchDraft(patch);
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    setSyncState('syncing');
+    void onInstantSave(nextDraft, undefined, true).then(() => {
+      setSyncState('synced');
+      if (syncedResetRef.current !== null) window.clearTimeout(syncedResetRef.current);
+      syncedResetRef.current = window.setTimeout(() => setSyncState('idle'), 2200);
+    });
+  };
+
+  // Smooth 350ms debounced live auto-sync for sliders & text fields
+  const applyDebounced = (patch: Partial<PageContent>) => {
+    const nextDraft: PageContent = { ...draft, ...patch };
+    onPatchDraft(patch);
+    setSyncState('syncing');
+    if (debounceTimerRef.current !== null) window.clearTimeout(debounceTimerRef.current);
+    debounceTimerRef.current = window.setTimeout(() => {
+      debounceTimerRef.current = null;
+      void onInstantSave(nextDraft, undefined, true).then(() => {
+        setSyncState('synced');
+        if (syncedResetRef.current !== null) window.clearTimeout(syncedResetRef.current);
+        syncedResetRef.current = window.setTimeout(() => setSyncState('idle'), 2200);
+      });
+    }, 350);
+  };
 
   // --- Resolved Main Hero state ---
   const heroMode: HeroVisualMode =
@@ -195,7 +231,10 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
       : draft.heroShow3D === false
       ? 'photo'
       : '3d';
-  const heroImgUrl = draft.heroBackdropUrl || '/src/assets/images/hero_studio_centerpiece_1796852141384.jpg';
+  const heroDesktopImgUrl = draft.heroBackdropUrl || '/src/assets/images/hero_studio_centerpiece_1796852141384.jpg';
+  const heroMobileImgUrl = draft.heroMobileBackdropUrl || PRO_HERO_MOBILE_IMAGE_URL;
+  const activeHeroImgUrl =
+    heroDevice === 'mobile' && heroMode !== '3d' ? heroMobileImgUrl : heroDesktopImgUrl;
   const heroOpacity = typeof draft.heroBackdropOpacity === 'number' ? draft.heroBackdropOpacity : 12;
   const heroBrightness = typeof draft.heroBackdropBrightness === 'number' ? draft.heroBackdropBrightness : 100;
   const heroContrast = typeof draft.heroBackdropContrast === 'number' ? draft.heroBackdropContrast : 100;
@@ -203,21 +242,26 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
   const heroOverlay = typeof draft.heroOverlayOpacity === 'number' ? draft.heroOverlayOpacity : 100;
   const heroOverlayColor = draft.heroOverlayColor || '#040B16';
   const heroFocalPoint: FocalPointValue = draft.heroFocalPoint || 'center center';
+  const heroMobileFocalPoint: FocalPointValue = draft.heroMobileFocalPoint || 'center center';
+  const activeHeroFocal = heroDevice === 'mobile' ? heroMobileFocalPoint : heroFocalPoint;
+  const heroMobileHeight: HeroMobileHeight = draft.heroMobileHeight || 'balanced';
   const heroTextAlign: HeroTextAlign = draft.heroTextAlign === 'start' ? 'start' : 'center';
   const hero3DOpacity = typeof draft.hero3DOpacity === 'number' ? draft.hero3DOpacity : 100;
   const heroShowEyebrow = draft.heroShowEyebrow !== false;
   const heroShowHighlights = draft.heroShowHighlights !== false;
   const heroShowScrollCue = draft.heroShowScrollCue !== false;
 
-  const heroFileName = heroImgUrl.split('/').pop()?.split('?')[0] || heroImgUrl;
-  const heroIsCloud = /^https?:\/\//i.test(heroImgUrl);
+  const heroFileName = activeHeroImgUrl.split('/').pop()?.split('?')[0] || activeHeroImgUrl;
+  const heroIsCloud = /^https?:\/\//i.test(activeHeroImgUrl);
 
   // --- Resolved Footer Hero state ---
   const footerMode: FooterHeroMode =
     draft.footerHeroMode === 'photo' || draft.footerHeroMode === 'hybrid'
       ? draft.footerHeroMode
       : 'classic';
-  const footerImgUrl = draft.footerHeroImageUrl || PRO_FOOTER_HERO_IMAGE_URL;
+  const footerDesktopImgUrl = draft.footerHeroImageUrl || PRO_FOOTER_HERO_IMAGE_URL;
+  const footerMobileImgUrl = draft.footerHeroMobileImageUrl || PRO_FOOTER_HERO_MOBILE_IMAGE_URL;
+  const activeFooterImgUrl = footerDevice === 'mobile' ? footerMobileImgUrl : footerDesktopImgUrl;
   const footerOpacity = typeof draft.footerHeroOpacity === 'number' ? draft.footerHeroOpacity : 72;
   const footerBrightness = typeof draft.footerHeroBrightness === 'number' ? draft.footerHeroBrightness : 95;
   const footerContrast = typeof draft.footerHeroContrast === 'number' ? draft.footerHeroContrast : 105;
@@ -225,14 +269,16 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
   const footerOverlay = typeof draft.footerHeroOverlayOpacity === 'number' ? draft.footerHeroOverlayOpacity : 70;
   const footerOverlayColor = draft.footerHeroOverlayColor || '#040E1A';
   const footerFocalPoint: FocalPointValue = draft.footerHeroFocalPoint || 'center center';
+  const footerMobileFocalPoint: FocalPointValue = draft.footerHeroMobileFocalPoint || 'center bottom';
+  const activeFooterFocal = footerDevice === 'mobile' ? footerMobileFocalPoint : footerFocalPoint;
   const footerShowBanner = Boolean(draft.footerHeroShowBanner);
-  const footerFileName = footerImgUrl.split('/').pop()?.split('?')[0] || footerImgUrl;
-  const footerIsCloud = /^https?:\/\//i.test(footerImgUrl);
+  const footerFileName = activeFooterImgUrl.split('/').pop()?.split('?')[0] || activeFooterImgUrl;
+  const footerIsCloud = /^https?:\/\//i.test(activeFooterImgUrl);
 
-  // --- Smart Mode Switch Handlers ---
+  // --- Smart Mode Switch Handlers (Instant Auto-Sync to Supabase & Live Site!) ---
   const handleSelectHeroMode = (mode: HeroVisualMode) => {
     if (mode === '3d') {
-      onPatchDraft({
+      applyImmediate({
         heroMode: '3d',
         heroShow3D: true,
         heroBackdropOpacity: heroOpacity > 50 ? 14 : heroOpacity,
@@ -244,11 +290,12 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
 
     if (mode === 'photo') {
       const shouldPromoteProPhoto =
-        heroImgUrl.includes('hero_studio_centerpiece_1796852141384') && heroOpacity <= 20;
-      onPatchDraft({
+        heroDesktopImgUrl.includes('hero_studio_centerpiece_1796852141384') && heroOpacity <= 20;
+      applyImmediate({
         heroMode: 'photo',
         heroShow3D: false,
-        heroBackdropUrl: shouldPromoteProPhoto ? PRO_HERO_IMAGE_URL : heroImgUrl,
+        heroBackdropUrl: shouldPromoteProPhoto ? PRO_HERO_IMAGE_URL : heroDesktopImgUrl,
+        heroMobileBackdropUrl: heroMobileImgUrl || PRO_HERO_MOBILE_IMAGE_URL,
         heroBackdropOpacity: heroOpacity <= 25 ? 92 : heroOpacity,
         heroBackdropBrightness: heroBrightness === 100 ? 102 : heroBrightness,
         heroOverlayOpacity: heroOverlay >= 90 ? 52 : heroOverlay,
@@ -258,11 +305,12 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
 
     // Hybrid mode (Photo + live 3D motion layer)
     const shouldPromoteHybridPhoto =
-      heroImgUrl.includes('hero_studio_centerpiece_1796852141384') && heroOpacity <= 20;
-    onPatchDraft({
+      heroDesktopImgUrl.includes('hero_studio_centerpiece_1796852141384') && heroOpacity <= 20;
+    applyImmediate({
       heroMode: 'hybrid',
       heroShow3D: true,
-      heroBackdropUrl: shouldPromoteHybridPhoto ? PRO_HERO_IMAGE_URL : heroImgUrl,
+      heroBackdropUrl: shouldPromoteHybridPhoto ? PRO_HERO_IMAGE_URL : heroDesktopImgUrl,
+      heroMobileBackdropUrl: heroMobileImgUrl || PRO_HERO_MOBILE_IMAGE_URL,
       heroBackdropOpacity: heroOpacity <= 25 ? 68 : heroOpacity,
       heroOverlayOpacity: heroOverlay >= 90 ? 64 : heroOverlay,
       hero3DOpacity: hero3DOpacity === 100 ? 74 : hero3DOpacity,
@@ -271,12 +319,13 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
 
   const handleSelectFooterMode = (mode: FooterHeroMode) => {
     if (mode === 'classic') {
-      onPatchDraft({ footerHeroMode: 'classic' });
+      applyImmediate({ footerHeroMode: 'classic' });
       return;
     }
-    onPatchDraft({
+    applyImmediate({
       footerHeroMode: mode,
-      footerHeroImageUrl: footerImgUrl || PRO_FOOTER_HERO_IMAGE_URL,
+      footerHeroImageUrl: footerDesktopImgUrl || PRO_FOOTER_HERO_IMAGE_URL,
+      footerHeroMobileImageUrl: footerMobileImgUrl || PRO_FOOTER_HERO_MOBILE_IMAGE_URL,
       footerHeroOpacity: footerOpacity <= 20 ? 74 : footerOpacity,
       footerHeroOverlayOpacity: footerOverlay >= 92 ? 68 : footerOverlay,
     });
@@ -298,13 +347,14 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
     .filter(Boolean)
     .join(' ');
 
+  const isPreviewStartAligned = heroTextAlign === 'start' && heroDevice === 'desktop';
   const heroPreviewOverlayBg =
     heroMode === '3d'
       ? `radial-gradient(ellipse 78% 64% at 50% 45%, rgba(56, 189, 248, 0.16) 0%, ${hexToRgba(
           heroOverlayColor,
           0.56
         )} 44%, ${hexToRgba(heroOverlayColor, 0.96)} 86%)`
-      : heroTextAlign === 'start'
+      : isPreviewStartAligned
       ? `linear-gradient(${isRtl ? '270deg' : '90deg'}, ${hexToRgba(
           heroOverlayColor,
           0.88
@@ -312,37 +362,50 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
           heroOverlayColor,
           0.22
         )} 100%)`
-      : `linear-gradient(180deg, ${hexToRgba(heroOverlayColor, 0.52)} 0%, ${hexToRgba(
+      : `linear-gradient(180deg, ${hexToRgba(heroOverlayColor, heroDevice === 'mobile' ? 0.6 : 0.52)} 0%, ${hexToRgba(
           heroOverlayColor,
           0.34
-        )} 46%, ${hexToRgba(heroOverlayColor, 0.86)} 100%)`;
+        )} 46%, ${hexToRgba(heroOverlayColor, 0.88)} 100%)`;
 
   return (
     <div className="space-y-6">
       {/* ===================================================================== */}
-      {/* STUDIO 1: MAIN HERO VISUAL STUDIO (3D / PRO PHOTO / HYBRID)           */}
+      {/* STUDIO 1: MAIN HERO VISUAL STUDIO (DESKTOP 16:9 + MOBILE 9:16)        */}
       {/* ===================================================================== */}
       <div className="rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#0E1523] p-5 sm:p-6 space-y-5">
-        {/* Header + Instant Save */}
+        {/* Header + Live Sync Indicator + Instant Save */}
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E2E8F0] dark:border-white/[0.08] pb-4">
           <div className="space-y-1">
             <h3 className="text-base font-bold text-[#0F172A] dark:text-[#F8FAFC]">
-              {isRtl ? 'استوديو الهيرو الرئيسي (تبديل الأوضاع والتحكم البصري الشامل)' : 'Main Hero Visual Studio (Live Mode Switcher)'}
+              {isRtl ? 'استوديو الهيرو الرئيسي — متوافق مع اللابتوب والهاتف (تزامن لحظي تلقائي)' : 'Main Hero Visual Studio — Desktop & Mobile (Auto-Synced Live)'}
             </h3>
             <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
               {isRtl
-                ? 'اختر وضع عرض الهيرو (ثلاثي الأبعاد 3D، صورة احترافية كاملة، أو وضع هجين) وعدّل كل تفصيل بمزامنة فورية مع الموقع.'
-                : 'Switch between 3D WebGL, Full-Bleed Pro Photography, or Hybrid mode with instant live sync.'}
+                ? 'كل تعديل أو تبديل وضع يُحفظ ويظهر على الموقع (لابتوب وهاتف) فوراً بدون الحاجة لتحديث الصفحة.'
+                : 'Every mode switch and edit saves and broadcasts live to desktop & mobile visitors automatically without refresh.'}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {syncState === 'syncing' && (
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1D72E8] dark:text-[#38BDF8] whitespace-nowrap">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                <span>{isRtl ? 'جاري المزامنة اللحظية...' : 'Syncing live...'}</span>
+              </span>
+            )}
+            {syncState === 'synced' && (
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#16A34A] dark:text-[#4ADE80] whitespace-nowrap">
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{isRtl ? 'تم التحديث لحظياً على الموقع' : 'Synced live'}</span>
+              </span>
+            )}
             <button
               type="button"
               onClick={() => {
-                onPatchDraft({
+                applyImmediate({
                   heroMode: '3d',
                   heroShow3D: true,
                   heroBackdropUrl: '/src/assets/images/hero_studio_centerpiece_1796852141384.jpg',
+                  heroMobileBackdropUrl: PRO_HERO_MOBILE_IMAGE_URL,
                   heroBackdropOpacity: 12,
                   heroBackdropBrightness: 100,
                   heroBackdropContrast: 100,
@@ -350,6 +413,8 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                   heroOverlayOpacity: 100,
                   heroOverlayColor: '#040B16',
                   heroFocalPoint: 'center center',
+                  heroMobileFocalPoint: 'center center',
+                  heroMobileHeight: 'balanced',
                   heroTextAlign: 'center',
                   hero3DOpacity: 100,
                   heroShowEyebrow: true,
@@ -369,14 +434,14 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                 void onInstantSave(
                   draft,
                   isRtl
-                    ? 'تم تطبيق إعدادات الهيرو الرئيسي مباشرة على الموقع.'
-                    : 'Main Hero studio settings applied live.'
+                    ? 'تم حفظ ومزامنة الهيرو الرئيسي مباشرة على الموقع.'
+                    : 'Main Hero studio synced live.'
                 )
               }
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D72E8] px-4 py-2 text-xs font-bold text-white hover:bg-[#155DC0] disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Save className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{saving ? '...' : isRtl ? 'حفظ وتطبيق لحظي' : 'Apply Live Now'}</span>
+              <span>{saving ? '...' : isRtl ? 'تأكيد الحفظ' : 'Save Now'}</span>
             </button>
           </div>
         </div>
@@ -398,16 +463,16 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                 icon: ImageIcon,
                 titleAr: 'صورة هيرو احترافية كاملة',
                 titleEn: 'Full-Bleed Pro Photo',
-                descAr: 'صورة عالية الدقة بكامل الشاشة بدون 3D وسرعة تحميل فائقة',
-                descEn: 'Crisp full-screen photography without WebGL overhead',
+                descAr: 'صورة مخصصة للابتوب (16:9) وصورة طولية للهاتف (9:16)',
+                descEn: 'Crisp 16:9 desktop & 9:16 mobile portrait hero photography',
               },
               {
                 id: 'hybrid' as HeroVisualMode,
                 icon: Layers,
                 titleAr: 'وضع هجين (صورة + 3D)',
                 titleEn: 'Hybrid (Photo + 3D)',
-                descAr: 'دمج الصورة الاحترافية الواضحة مع طبقة الحركة ثلاثية الأبعاد',
-                descEn: 'Full photography blended with tunable 3D motion layer',
+                descAr: 'دمج الصورة الاحترافية المتجاوبة مع طبقة الحركة ثلاثية الأبعاد',
+                descEn: 'Responsive photography blended with live 3D motion layer',
               },
             ] as const
           ).map((opt) => {
@@ -434,7 +499,7 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                   </span>
                   {active && (
                     <span className="text-[10px] font-bold text-[#1D72E8] dark:text-[#38BDF8] whitespace-nowrap">
-                      {isRtl ? 'نشط' : 'Active'}
+                      {isRtl ? 'نشط الآن' : 'Active'}
                     </span>
                   )}
                 </div>
@@ -448,121 +513,170 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
 
         {/* Live Stage + Controls Grid */}
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-          {/* Left: Live 16:9 Stage + Quick Curated Images + Upload */}
+          {/* Left: Desktop/Mobile Live Stage + Curated Gallery + Upload */}
           <div className="xl:col-span-6 space-y-4">
-            <div className="relative aspect-[16/9] w-full overflow-hidden rounded-xl border border-[#DFE7F1] dark:border-white/[0.12] bg-[#030712]">
-              <img
-                src={heroImgUrl}
-                alt="Live Hero Preview"
-                referrerPolicy="no-referrer"
-                style={{
-                  opacity: heroOpacity / 100,
-                  filter: heroFilterStyle || undefined,
-                  objectPosition: heroFocalPoint,
-                  transform: heroBlur > 0 ? 'scale(1.06)' : undefined,
-                }}
-                className="h-full w-full object-cover transition-all duration-200"
-              />
-              <div
-                className="absolute inset-0 transition-opacity duration-200"
-                style={{
-                  opacity: heroOverlay / 100,
-                  background: heroPreviewOverlayBg,
-                }}
-              />
-              {heroMode !== 'photo' && (
-                <div
-                  aria-hidden="true"
-                  style={{ opacity: (heroMode === 'hybrid' ? hero3DOpacity : 100) / 100 }}
-                  className="pointer-events-none absolute inset-0 flex items-center justify-center"
+            {/* Desktop vs Mobile Preview Toggle */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[#0F172A] dark:text-[#E2E8F0]">
+                {isRtl ? 'معاينة حية مطابقة للجهاز:' : 'Live Device Preview:'}
+              </span>
+              <div className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] dark:border-white/[0.1] bg-[#F8FAFC] dark:bg-[#111A2B] p-1">
+                <button
+                  type="button"
+                  onClick={() => setHeroDevice('desktop')}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                    heroDevice === 'desktop'
+                      ? 'bg-[#1D72E8] text-white'
+                      : 'text-[#475569] dark:text-[#CBD5E1] hover:text-[#0F172A] dark:hover:text-white'
+                  }`}
                 >
-                  <div className="h-32 w-32 rounded-full border border-[#38BDF8]/40 bg-[radial-gradient(circle,rgba(56,189,248,0.22)_0%,transparent_70%)] shadow-[0_0_50px_rgba(29,114,232,0.35)]" />
-                </div>
-              )}
+                  <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{isRtl ? 'لابتوب (16:9)' : 'Laptop (16:9)'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHeroDevice('mobile')}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                    heroDevice === 'mobile'
+                      ? 'bg-[#1D72E8] text-white'
+                      : 'text-[#475569] dark:text-[#CBD5E1] hover:text-[#0F172A] dark:hover:text-white'
+                  }`}
+                >
+                  <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{isRtl ? 'هاتف (9:16)' : 'Phone (9:16)'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Live Viewport Stage (16:9 Desktop OR 9:16 Vertical Phone) */}
+            <div className="flex items-center justify-center rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-[#F1F5F9] dark:bg-[#080E1A] p-3">
               <div
-                className={`absolute inset-0 flex flex-col justify-center p-5 sm:p-6 ${
-                  heroTextAlign === 'start' ? 'items-start text-start' : 'items-center text-center'
+                className={`relative overflow-hidden bg-[#030712] transition-all duration-300 ${
+                  heroDevice === 'mobile'
+                    ? 'w-[240px] sm:w-[260px] aspect-[9/16] rounded-[26px] border-2 border-[#334155] shadow-xl'
+                    : 'w-full aspect-[16/9] rounded-xl border border-[#DFE7F1] dark:border-white/[0.12]'
                 }`}
               >
-                {heroShowEyebrow && (
-                  <p className="mb-1.5 text-[10px] font-semibold text-[#BAE6FD] drop-shadow">
-                    {isRtl ? draft.heroEyebrowAr : draft.heroEyebrowEn}
-                  </p>
+                <img
+                  src={activeHeroImgUrl}
+                  alt="Live Hero Preview"
+                  referrerPolicy="no-referrer"
+                  style={{
+                    opacity: heroOpacity / 100,
+                    filter: heroFilterStyle || undefined,
+                    objectPosition: activeHeroFocal,
+                    transform: heroBlur > 0 ? 'scale(1.06)' : undefined,
+                  }}
+                  className="h-full w-full object-cover transition-all duration-200"
+                />
+                <div
+                  className="absolute inset-0 transition-opacity duration-200"
+                  style={{
+                    opacity: heroOverlay / 100,
+                    background: heroPreviewOverlayBg,
+                  }}
+                />
+                {heroMode !== 'photo' && (
+                  <div
+                    aria-hidden="true"
+                    style={{ opacity: (heroMode === 'hybrid' ? hero3DOpacity : 100) / 100 }}
+                    className="pointer-events-none absolute inset-0 flex items-center justify-center"
+                  >
+                    <div
+                      className={`rounded-full border border-[#38BDF8]/40 bg-[radial-gradient(circle,rgba(56,189,248,0.22)_0%,transparent_70%)] shadow-[0_0_50px_rgba(29,114,232,0.35)] ${
+                        heroDevice === 'mobile' ? 'h-28 w-28' : 'h-32 w-32'
+                      }`}
+                    />
+                  </div>
                 )}
-                <p className="max-w-md text-sm sm:text-base font-extrabold text-white line-clamp-2 [text-shadow:0_2px_12px_rgba(3,7,18,0.95)]">
-                  {isRtl ? draft.heroTitleAr : draft.heroTitleEn}
-                </p>
-                {heroMode === 'photo' && heroTextAlign === 'start' && (
-                  <p className="mt-1.5 max-w-sm text-[11px] text-[#E2E8F0] line-clamp-2">
-                    {isRtl ? draft.heroSubtitleAr : draft.heroSubtitleEn}
+                <div
+                  className={`absolute inset-0 flex flex-col justify-center ${
+                    heroDevice === 'mobile' ? 'p-4 text-center items-center' : 'p-5 sm:p-6'
+                  } ${isPreviewStartAligned ? 'items-start text-start' : 'items-center text-center'}`}
+                >
+                  {heroShowEyebrow && (
+                    <p className="mb-1.5 text-[9px] sm:text-[10px] font-semibold text-[#BAE6FD] drop-shadow">
+                      {isRtl ? draft.heroEyebrowAr : draft.heroEyebrowEn}
+                    </p>
+                  )}
+                  <p
+                    className={`font-extrabold text-white [text-shadow:0_2px_12px_rgba(3,7,18,0.95)] ${
+                      heroDevice === 'mobile' ? 'text-sm leading-snug line-clamp-3' : 'max-w-md text-sm sm:text-base line-clamp-2'
+                    }`}
+                  >
+                    {isRtl ? draft.heroTitleAr : draft.heroTitleEn}
                   </p>
-                )}
-                <div className="mt-3 flex items-center gap-2">
-                  <span className="rounded-lg bg-[#1D72E8] px-3 py-1 text-[10px] font-bold text-white">
-                    {isRtl ? draft.heroPrimaryCtaAr : draft.heroPrimaryCtaEn}
-                  </span>
-                  <span className="rounded-lg border border-white/30 bg-[#040E1A]/75 px-3 py-1 text-[10px] font-semibold text-white">
-                    {isRtl ? draft.heroSecondaryCtaAr : draft.heroSecondaryCtaEn}
-                  </span>
+                  <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
+                    <span className="rounded-lg bg-[#1D72E8] px-2.5 py-1 text-[9px] sm:text-[10px] font-bold text-white">
+                      {isRtl ? draft.heroPrimaryCtaAr : draft.heroPrimaryCtaEn}
+                    </span>
+                    <span className="rounded-lg border border-white/30 bg-[#040E1A]/75 px-2.5 py-1 text-[9px] sm:text-[10px] font-semibold text-white">
+                      {isRtl ? draft.heroSecondaryCtaAr : draft.heroSecondaryCtaEn}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
 
             {/* Clean Unboxed Live Metadata Line */}
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#64748B] dark:text-[#94A3B8] border-b border-[#E2E8F0] dark:border-white/[0.08] pb-3">
-              <span className="truncate font-mono-tabular" title={heroImgUrl}>
-                {isRtl ? 'الملف النشط:' : 'Active asset:'} {heroFileName}
-              </span>
-              <span>
-                {heroMode === '3d'
+              <span className="truncate font-mono-tabular" title={activeHeroImgUrl}>
+                {heroDevice === 'mobile'
                   ? isRtl
-                    ? 'الوضع: ثلاثي الأبعاد 3D'
-                    : 'Mode: 3D WebGL'
-                  : heroMode === 'photo'
-                  ? isRtl
-                    ? 'الوضع: صورة احترافية كاملة'
-                    : 'Mode: Pro Photo'
+                    ? 'صورة الهاتف (9:16):'
+                    : 'Mobile asset (9:16):'
                   : isRtl
-                  ? 'الوضع: هجين (صورة + 3D)'
-                  : 'Mode: Hybrid'}{' '}
-                ·{' '}
-                <strong className="text-[#1D72E8] dark:text-[#38BDF8]">
-                  {heroIsCloud
-                    ? isRtl
-                      ? 'Supabase Storage'
-                      : 'Supabase Storage'
-                    : isRtl
-                    ? 'معرض الموقع'
-                    : 'Built-in Gallery'}
-                </strong>
+                  ? 'صورة اللابتوب (16:9):'
+                  : 'Desktop asset (16:9):'}{' '}
+                {heroFileName}
               </span>
+              <strong className="text-[#1D72E8] dark:text-[#38BDF8]">
+                {heroIsCloud ? 'Supabase Storage' : isRtl ? 'معرض الموقع' : 'Built-in Gallery'}
+              </strong>
             </div>
 
-            {/* Quick Curated Hero Gallery */}
+            {/* Quick Curated Hero Gallery (Switches Automatically Between 16:9 Desktop & 9:16 Mobile!) */}
             <div className="space-y-2">
               <p className="text-xs font-semibold text-[#0F172A] dark:text-[#E2E8F0]">
-                {isRtl ? 'صور هيرو احترافية جاهزة (اختيار بنقرة واحدة)' : 'Curated Pro Hero Photography'}
+                {heroDevice === 'mobile'
+                  ? isRtl
+                    ? 'صور هيرو طولية مخصصة للهاتف (9:16)'
+                    : 'Portrait Hero Photography for Mobile (9:16)'
+                  : isRtl
+                  ? 'صور هيرو عريضة للابتوب (16:9)'
+                  : 'Widescreen Hero Photography for Laptop (16:9)'}
               </p>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {HERO_CURATED_IMAGES.map((img) => {
-                  const selected = heroImgUrl === img.url;
+                {(heroDevice === 'mobile' ? HERO_MOBILE_CURATED : HERO_DESKTOP_CURATED).map((img) => {
+                  const selected = activeHeroImgUrl === img.url;
                   return (
                     <button
-                      key={img.url}
+                      key={`${heroDevice}-${img.url}`}
                       type="button"
-                      onClick={() =>
-                        onPatchDraft({
-                          heroBackdropUrl: img.url,
-                          ...(heroMode !== '3d' && heroOpacity <= 20 ? { heroBackdropOpacity: 92 } : {}),
-                        })
-                      }
+                      onClick={() => {
+                        if (heroDevice === 'mobile') {
+                          applyImmediate({
+                            heroMobileBackdropUrl: img.url,
+                            ...(heroMode === '3d' ? { heroMode: 'photo', heroShow3D: false, heroBackdropOpacity: 92, heroOverlayOpacity: 52 } : {}),
+                          });
+                        } else {
+                          applyImmediate({
+                            heroBackdropUrl: img.url,
+                            ...(heroMode !== '3d' && heroOpacity <= 20 ? { heroBackdropOpacity: 92 } : {}),
+                          });
+                        }
+                      }}
                       className={`group overflow-hidden rounded-lg border text-start transition-all cursor-pointer ${
                         selected
                           ? 'border-[#1D72E8] ring-1 ring-[#1D72E8]'
                           : 'border-[#E2E8F0] dark:border-white/[0.1] hover:border-[#2D8CFF]'
                       }`}
                     >
-                      <div className="aspect-[16/10] w-full overflow-hidden bg-[#030712]">
+                      <div
+                        className={`w-full overflow-hidden bg-[#030712] ${
+                          heroDevice === 'mobile' ? 'aspect-[3/4]' : 'aspect-[16/10]'
+                        }`}
+                      >
                         <img
                           src={img.url}
                           alt={isRtl ? img.labelAr : img.labelEn}
@@ -578,23 +692,32 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
               </div>
             </div>
 
-            {/* Direct Upload / Media Library Picker */}
+            {/* Direct Upload / Media Library Picker (Respects Active Device Tab!) */}
             <ImageSlotField
-              labelAr="رفع صورة هيرو مخصصة من جهازك أو مكتبة الوسائط"
-              labelEn="Upload Custom Hero Image or Pick from Media Library"
-              value={heroImgUrl}
-              onChange={(url) => onPatchDraft({ heroBackdropUrl: url })}
+              labelAr={
+                heroDevice === 'mobile'
+                  ? 'رفع صورة هيرو مخصصة للهاتف (طولية 9:16 — مزامنة فورية)'
+                  : 'رفع صورة هيرو مخصصة للابتوب (عريضة 16:9 — مزامنة فورية)'
+              }
+              labelEn={
+                heroDevice === 'mobile'
+                  ? 'Upload Custom Mobile Hero Image (Portrait 9:16)'
+                  : 'Upload Custom Desktop Hero Image (Landscape 16:9)'
+              }
+              value={activeHeroImgUrl}
+              onChange={(url) =>
+                applyImmediate(heroDevice === 'mobile' ? { heroMobileBackdropUrl: url } : { heroBackdropUrl: url })
+              }
               onInstantSave={async (url) => {
                 const nextDraft: PageContent = {
                   ...draft,
-                  heroBackdropUrl: url,
+                  ...(heroDevice === 'mobile' ? { heroMobileBackdropUrl: url } : { heroBackdropUrl: url }),
                   ...(heroMode === 'photo' && heroOpacity <= 25 ? { heroBackdropOpacity: 92 } : {}),
-                  ...(heroMode === '3d' && heroOpacity <= 20 ? { heroBackdropOpacity: 70 } : {}),
                 };
                 onPatchDraft(nextDraft);
                 await onInstantSave(
                   nextDraft,
-                  isRtl ? 'تم رفع وتطبيق صورة الهيرو الجديدة فوراً.' : 'Hero image uploaded and applied live.'
+                  isRtl ? 'تم رفع وتطبيق صورة الهيرو فوراً.' : 'Hero image applied live.'
                 );
               }}
               category="hero"
@@ -603,7 +726,7 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
             />
           </div>
 
-          {/* Right: Full Studio Controls (Sliders, Overlay Tint, 9-Point Focal Grid, Alignment, Toggles) */}
+          {/* Right: Full Studio Controls (Sliders, Overlay Tint, 9-Point Focal Grid, Alignment, Mobile Height, Toggles) */}
           <div className="xl:col-span-6 space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-[#F8FAFC] dark:bg-[#111A2B] p-4">
               <SliderControl
@@ -612,7 +735,7 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                 min={0}
                 max={100}
                 unit="%"
-                onChange={(v) => onPatchDraft({ heroBackdropOpacity: v })}
+                onChange={(v) => applyDebounced({ heroBackdropOpacity: v })}
               />
               <SliderControl
                 label={isRtl ? 'السطوع (Brightness)' : 'Brightness'}
@@ -620,7 +743,7 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                 min={40}
                 max={160}
                 unit="%"
-                onChange={(v) => onPatchDraft({ heroBackdropBrightness: v })}
+                onChange={(v) => applyDebounced({ heroBackdropBrightness: v })}
               />
               <SliderControl
                 label={isRtl ? 'التباين (Contrast)' : 'Contrast'}
@@ -628,7 +751,7 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                 min={60}
                 max={150}
                 unit="%"
-                onChange={(v) => onPatchDraft({ heroBackdropContrast: v })}
+                onChange={(v) => applyDebounced({ heroBackdropContrast: v })}
               />
               <SliderControl
                 label={isRtl ? 'التمويه / الضبابية (Blur)' : 'Backdrop Blur'}
@@ -636,7 +759,7 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                 min={0}
                 max={12}
                 unit="px"
-                onChange={(v) => onPatchDraft({ heroBackdropBlur: v })}
+                onChange={(v) => applyDebounced({ heroBackdropBlur: v })}
               />
               <SliderControl
                 label={isRtl ? 'شدة طبقة التعتيم (Overlay)' : 'Overlay Strength'}
@@ -644,7 +767,7 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                 min={0}
                 max={100}
                 unit="%"
-                onChange={(v) => onPatchDraft({ heroOverlayOpacity: v })}
+                onChange={(v) => applyDebounced({ heroOverlayOpacity: v })}
               />
               {heroMode === 'hybrid' && (
                 <SliderControl
@@ -653,15 +776,14 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                   min={20}
                   max={100}
                   unit="%"
-                  onChange={(v) => onPatchDraft({ hero3DOpacity: v })}
+                  onChange={(v) => applyDebounced({ hero3DOpacity: v })}
                 />
               )}
             </div>
 
-            {/* Overlay Tint Color + Focal Point + Text Alignment */}
+            {/* Overlay Tint Color + Device-Aware Focal Point + Text Alignment + Mobile Height */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-[#F8FAFC] dark:bg-[#111A2B] p-4">
-              {/* Overlay Tint */}
-              <div className="space-y-2.5">
+              <div className="space-y-3">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-[#0F172A] dark:text-[#E2E8F0]">
                     {isRtl ? 'لون طبقة التعتيم' : 'Overlay Tint'}
@@ -676,7 +798,7 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                       key={sw.hex}
                       type="button"
                       title={isRtl ? sw.ar : sw.en}
-                      onClick={() => onPatchDraft({ heroOverlayColor: sw.hex })}
+                      onClick={() => applyImmediate({ heroOverlayColor: sw.hex })}
                       style={{ backgroundColor: sw.hex }}
                       className={`h-7 w-7 rounded-md border transition-transform cursor-pointer ${
                         heroOverlayColor.toUpperCase() === sw.hex
@@ -689,7 +811,7 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                     <input
                       type="color"
                       value={heroOverlayColor}
-                      onChange={(e) => onPatchDraft({ heroOverlayColor: e.target.value.toUpperCase() })}
+                      onChange={(e) => applyDebounced({ heroOverlayColor: e.target.value.toUpperCase() })}
                       aria-label={isRtl ? 'اختيار لون تعتيم مخصص' : 'Custom overlay tint'}
                       className="h-10 w-10 cursor-pointer border-0 p-0"
                     />
@@ -697,14 +819,14 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                 </div>
 
                 {/* Text Alignment */}
-                <div className="pt-2 space-y-1.5">
+                <div className="pt-1 space-y-1.5">
                   <span className="block text-xs font-semibold text-[#0F172A] dark:text-[#E2E8F0]">
-                    {isRtl ? 'محاذاة نصوص وأزرار الهيرو' : 'Hero Text Alignment'}
+                    {isRtl ? 'محاذاة نصوص الهيرو (لابتوب)' : 'Hero Text Alignment (Desktop)'}
                   </span>
                   <div className="grid grid-cols-2 gap-1.5 rounded-lg bg-white dark:bg-[#0B1220] p-1 border border-[#E2E8F0] dark:border-white/[0.1]">
                     <button
                       type="button"
-                      onClick={() => onPatchDraft({ heroTextAlign: 'center' })}
+                      onClick={() => applyImmediate({ heroTextAlign: 'center' })}
                       className={`inline-flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                         heroTextAlign === 'center'
                           ? 'bg-[#1D72E8] text-white'
@@ -716,7 +838,7 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => onPatchDraft({ heroTextAlign: 'start' })}
+                      onClick={() => applyImmediate({ heroTextAlign: 'start' })}
                       className={`inline-flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                         heroTextAlign === 'start'
                           ? 'bg-[#1D72E8] text-white'
@@ -734,13 +856,55 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                 </div>
               </div>
 
-              {/* 9-Point Focal Grid */}
-              <FocalPointPicker
-                label={isRtl ? 'موضع تركيز الصورة (Focal Point)' : 'Image Focal Point'}
-                value={heroFocalPoint}
-                lang={lang}
-                onChange={(v) => onPatchDraft({ heroFocalPoint: v })}
-              />
+              <div className="space-y-3">
+                <FocalPointPicker
+                  label={
+                    heroDevice === 'mobile'
+                      ? isRtl
+                        ? 'موضع تركيز صورة الهاتف'
+                        : 'Mobile Focal Point'
+                      : isRtl
+                      ? 'موضع تركيز صورة اللابتوب'
+                      : 'Desktop Focal Point'
+                  }
+                  value={activeHeroFocal}
+                  lang={lang}
+                  onChange={(v) =>
+                    applyImmediate(
+                      heroDevice === 'mobile' ? { heroMobileFocalPoint: v } : { heroFocalPoint: v }
+                    )
+                  }
+                />
+
+                {/* Mobile Hero Height Proportion Selector */}
+                <div className="space-y-1.5">
+                  <span className="block text-xs font-semibold text-[#0F172A] dark:text-[#E2E8F0]">
+                    {isRtl ? 'ارتفاع الهيرو على الهاتف' : 'Mobile Hero Height'}
+                  </span>
+                  <div className="grid grid-cols-3 gap-1 rounded-lg bg-white dark:bg-[#0B1220] p-1 border border-[#E2E8F0] dark:border-white/[0.1]">
+                    {(
+                      [
+                        { id: 'balanced' as HeroMobileHeight, ar: 'متوازن', en: 'Balanced' },
+                        { id: 'full' as HeroMobileHeight, ar: 'كامل', en: 'Full' },
+                        { id: 'compact' as HeroMobileHeight, ar: 'مدمج', en: 'Compact' },
+                      ] as const
+                    ).map((h) => (
+                      <button
+                        key={h.id}
+                        type="button"
+                        onClick={() => applyImmediate({ heroMobileHeight: h.id })}
+                        className={`rounded-md px-2 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                          heroMobileHeight === h.id
+                            ? 'bg-[#1D72E8] text-white'
+                            : 'text-[#475569] dark:text-[#CBD5E1] hover:bg-[#F1F5F9] dark:hover:bg-white/[0.06]'
+                        }`}
+                      >
+                        {isRtl ? h.ar : h.en}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
             </div>
 
             {/* Visibility Controls */}
@@ -753,7 +917,7 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                   <input
                     type="checkbox"
                     checked={heroShowEyebrow}
-                    onChange={(e) => onPatchDraft({ heroShowEyebrow: e.target.checked })}
+                    onChange={(e) => applyImmediate({ heroShowEyebrow: e.target.checked })}
                     className="h-4 w-4 accent-[#1D72E8]"
                   />
                   <span>{isRtl ? 'الشريط العلوي' : 'Top Eyebrow'}</span>
@@ -762,7 +926,7 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                   <input
                     type="checkbox"
                     checked={heroShowHighlights}
-                    onChange={(e) => onPatchDraft({ heroShowHighlights: e.target.checked })}
+                    onChange={(e) => applyImmediate({ heroShowHighlights: e.target.checked })}
                     className="h-4 w-4 accent-[#1D72E8]"
                   />
                   <span>{isRtl ? 'شريط المزايا' : 'Highlights Strip'}</span>
@@ -771,7 +935,7 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                   <input
                     type="checkbox"
                     checked={heroShowScrollCue}
-                    onChange={(e) => onPatchDraft({ heroShowScrollCue: e.target.checked })}
+                    onChange={(e) => applyImmediate({ heroShowScrollCue: e.target.checked })}
                     className="h-4 w-4 accent-[#1D72E8]"
                   />
                   <span>{isRtl ? 'مؤشر التمرير' : 'Scroll Cue'}</span>
@@ -783,28 +947,28 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
       </div>
 
       {/* ===================================================================== */}
-      {/* STUDIO 2: INDEPENDENT FOOTER HERO STUDIO                              */}
+      {/* STUDIO 2: INDEPENDENT FOOTER HERO STUDIO (DESKTOP + MOBILE)           */}
       {/* ===================================================================== */}
       <div className="rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#0E1523] p-5 sm:p-6 space-y-5">
-        {/* Header + Instant Save */}
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E2E8F0] dark:border-white/[0.08] pb-4">
           <div className="space-y-1">
             <h3 className="text-base font-bold text-[#0F172A] dark:text-[#F8FAFC]">
-              {isRtl ? 'استوديو هيرو التذييل المستقل (Footer Hero Studio)' : 'Independent Footer Hero Studio'}
+              {isRtl ? 'استوديو هيرو التذييل المستقل — متوافق مع اللابتوب والهاتف' : 'Independent Footer Hero Studio — Desktop & Mobile'}
             </h3>
             <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
               {isRtl
-                ? 'تحكم مستقل بالكامل في تذييل الموقع بصورته الاحترافية وإضاءته ومؤثراته وشريط الهيرو الختامي.'
-                : 'Independent visual studio for the site footer with its own photography, filters, overlay tint, and optional hero banner.'}
+                ? 'تحكم مستقل بالكامل في خلفية وصورة هيرو التذييل على اللابتوب والهاتف مع شريط ترحيبي اختياري وتزامن فوري.'
+                : 'Independent footer photography, mobile 9:16 framing, filters, overlay tint, and optional hero banner with instant live sync.'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => {
-                onPatchDraft({
+                applyImmediate({
                   footerHeroMode: 'classic',
                   footerHeroImageUrl: PRO_FOOTER_HERO_IMAGE_URL,
+                  footerHeroMobileImageUrl: PRO_FOOTER_HERO_MOBILE_IMAGE_URL,
                   footerHeroOpacity: 72,
                   footerHeroBrightness: 95,
                   footerHeroContrast: 105,
@@ -812,6 +976,7 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                   footerHeroOverlayOpacity: 70,
                   footerHeroOverlayColor: '#040E1A',
                   footerHeroFocalPoint: 'center center',
+                  footerHeroMobileFocalPoint: 'center bottom',
                   footerHeroShowBanner: false,
                 });
               }}
@@ -827,14 +992,14 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                 void onInstantSave(
                   draft,
                   isRtl
-                    ? 'تم تطبيق إعدادات هيرو التذييل مباشرة على الموقع.'
-                    : 'Footer Hero studio settings applied live.'
+                    ? 'تم حفظ ومزامنة هيرو التذييل مباشرة على الموقع.'
+                    : 'Footer Hero studio synced live.'
                 )
               }
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D72E8] px-4 py-2 text-xs font-bold text-white hover:bg-[#155DC0] disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Save className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{saving ? '...' : isRtl ? 'حفظ وتطبيق لحظي' : 'Apply Live Now'}</span>
+              <span>{saving ? '...' : isRtl ? 'تأكيد الحفظ' : 'Save Now'}</span>
             </button>
           </div>
         </div>
@@ -856,8 +1021,8 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                 icon: ImageIcon,
                 titleAr: 'هيرو تذييل بصورة احترافية',
                 titleEn: 'Pro Photo Footer Hero',
-                descAr: 'صورة بانورامية كاملة للتذييل بتحكم شامل في السطوع والتباين والتعتيم',
-                descEn: 'Full-bleed panoramic footer photo with studio filter controls',
+                descAr: 'صورة بانورامية للابتوب وصورة طولية متناسقة للهاتف',
+                descEn: 'Panoramic desktop & portrait mobile footer photography',
               },
               {
                 id: 'hybrid' as FooterHeroMode,
@@ -892,7 +1057,7 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                   </span>
                   {active && (
                     <span className="text-[10px] font-bold text-[#1D72E8] dark:text-[#38BDF8] whitespace-nowrap">
-                      {isRtl ? 'نشط' : 'Active'}
+                      {isRtl ? 'نشط الآن' : 'Active'}
                     </span>
                   )}
                 </div>
@@ -906,115 +1071,168 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
 
         {/* Footer Live Preview + Controls */}
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-          {/* Left: Live Footer Preview + Curated Footer Images + Upload */}
+          {/* Left: Desktop/Mobile Live Footer Preview + Curated Gallery + Upload */}
           <div className="xl:col-span-6 space-y-4">
-            <div className="relative overflow-hidden rounded-xl border border-[#DFE7F1] dark:border-white/[0.12] bg-[#040E1A] p-5 text-[#CBD5E1] min-h-[210px] flex flex-col justify-between">
-              <img
-                src={footerMode === 'classic' ? draft.ctaBackdropUrl || footerImgUrl : footerImgUrl}
-                alt="Footer Hero Preview"
-                referrerPolicy="no-referrer"
-                style={{
-                  opacity: footerMode === 'classic' ? 0.08 : footerOpacity / 100,
-                  filter: footerMode === 'classic' ? undefined : footerFilterStyle || undefined,
-                  objectPosition: footerFocalPoint,
-                  transform: footerMode !== 'classic' && footerBlur > 0 ? 'scale(1.06)' : undefined,
-                }}
-                className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-all duration-200"
-              />
-              <div
-                className="pointer-events-none absolute inset-0 transition-opacity duration-200"
-                style={{
-                  opacity: footerMode === 'classic' ? 0.92 : footerOverlay / 100,
-                  background:
-                    footerMode === 'hybrid'
-                      ? `radial-gradient(ellipse 80% 55% at 50% 0%, rgba(56, 189, 248, 0.24) 0%, ${hexToRgba(
-                          footerOverlayColor,
-                          0.68
-                        )} 48%, ${hexToRgba(footerOverlayColor, 0.96)} 100%)`
-                      : `linear-gradient(180deg, ${hexToRgba(footerOverlayColor, 0.72)} 0%, ${hexToRgba(
-                          footerOverlayColor,
-                          0.62
-                        )} 46%, ${hexToRgba(footerOverlayColor, 0.96)} 100%)`,
-                }}
-              />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[#0F172A] dark:text-[#E2E8F0]">
+                {isRtl ? 'معاينة التذييل حسب الجهاز:' : 'Footer Device Preview:'}
+              </span>
+              <div className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] dark:border-white/[0.1] bg-[#F8FAFC] dark:bg-[#111A2B] p-1">
+                <button
+                  type="button"
+                  onClick={() => setFooterDevice('desktop')}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                    footerDevice === 'desktop'
+                      ? 'bg-[#1D72E8] text-white'
+                      : 'text-[#475569] dark:text-[#CBD5E1] hover:text-[#0F172A] dark:hover:text-white'
+                  }`}
+                >
+                  <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{isRtl ? 'لابتوب (16:9)' : 'Laptop'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFooterDevice('mobile')}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                    footerDevice === 'mobile'
+                      ? 'bg-[#1D72E8] text-white'
+                      : 'text-[#475569] dark:text-[#CBD5E1] hover:text-[#0F172A] dark:hover:text-white'
+                  }`}
+                >
+                  <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{isRtl ? 'هاتف (9:16)' : 'Phone'}</span>
+                </button>
+              </div>
+            </div>
 
-              <div className="relative z-10 space-y-4">
-                {footerShowBanner && (
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/15 pb-3.5">
-                    <div className="space-y-1 max-w-sm">
-                      <p className="text-xs sm:text-sm font-extrabold text-white line-clamp-1">
-                        {isRtl ? draft.footerHeroTitleAr : draft.footerHeroTitleEn}
-                      </p>
-                      <p className="text-[10px] text-[#E2E8F0] line-clamp-2">
-                        {isRtl ? draft.footerHeroSubtitleAr : draft.footerHeroSubtitleEn}
+            <div className="flex items-center justify-center rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-[#F1F5F9] dark:bg-[#080E1A] p-3">
+              <div
+                className={`relative overflow-hidden bg-[#040E1A] text-[#CBD5E1] flex flex-col justify-between transition-all duration-300 ${
+                  footerDevice === 'mobile'
+                    ? 'w-[250px] min-h-[340px] rounded-[26px] border-2 border-[#334155] p-4 shadow-xl'
+                    : 'w-full min-h-[210px] rounded-xl border border-[#DFE7F1] dark:border-white/[0.12] p-5'
+                }`}
+              >
+                <img
+                  src={footerMode === 'classic' ? draft.ctaBackdropUrl || activeFooterImgUrl : activeFooterImgUrl}
+                  alt="Footer Hero Preview"
+                  referrerPolicy="no-referrer"
+                  style={{
+                    opacity: footerMode === 'classic' ? 0.08 : footerOpacity / 100,
+                    filter: footerMode === 'classic' ? undefined : footerFilterStyle || undefined,
+                    objectPosition: activeFooterFocal,
+                    transform: footerMode !== 'classic' && footerBlur > 0 ? 'scale(1.06)' : undefined,
+                  }}
+                  className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-all duration-200"
+                />
+                <div
+                  className="pointer-events-none absolute inset-0 transition-opacity duration-200"
+                  style={{
+                    opacity: footerMode === 'classic' ? 0.92 : footerOverlay / 100,
+                    background:
+                      footerMode === 'hybrid'
+                        ? `radial-gradient(ellipse 80% 55% at 50% 0%, rgba(56, 189, 248, 0.24) 0%, ${hexToRgba(
+                            footerOverlayColor,
+                            0.68
+                          )} 48%, ${hexToRgba(footerOverlayColor, 0.96)} 100%)`
+                        : `linear-gradient(180deg, ${hexToRgba(footerOverlayColor, 0.74)} 0%, ${hexToRgba(
+                            footerOverlayColor,
+                            0.64
+                          )} 46%, ${hexToRgba(footerOverlayColor, 0.96)} 100%)`,
+                  }}
+                />
+
+                <div className="relative z-10 space-y-4">
+                  {footerShowBanner && (
+                    <div
+                      className={`flex gap-2.5 border-b border-white/15 pb-3 ${
+                        footerDevice === 'mobile' ? 'flex-col items-start' : 'flex-wrap items-center justify-between'
+                      }`}
+                    >
+                      <div className="space-y-1 max-w-sm">
+                        <p className="text-xs font-extrabold text-white line-clamp-2">
+                          {isRtl ? draft.footerHeroTitleAr : draft.footerHeroTitleEn}
+                        </p>
+                        <p className="text-[10px] text-[#E2E8F0] line-clamp-2">
+                          {isRtl ? draft.footerHeroSubtitleAr : draft.footerHeroSubtitleEn}
+                        </p>
+                      </div>
+                      <span className="rounded-lg bg-[#1D72E8] px-3 py-1 text-[10px] font-bold text-white whitespace-nowrap">
+                        {isRtl ? draft.footerHeroCtaAr : draft.footerHeroCtaEn}
+                      </span>
+                    </div>
+                  )}
+
+                  <div
+                    className={`grid gap-3 text-[10px] ${
+                      footerDevice === 'mobile' ? 'grid-cols-1' : 'grid-cols-3'
+                    }`}
+                  >
+                    <div className="space-y-1">
+                      <p className="font-bold text-white">{isRtl ? 'تقنية متقدمة' : 'Advanced Technology'}</p>
+                      <p className="text-[#CBD5E1]/85 line-clamp-2">
+                        {isRtl ? 'مواقع ومتاجر · أنظمة وشبكات · ذكاء اصطناعي' : 'Websites · Systems · AI'}
                       </p>
                     </div>
-                    <span className="rounded-lg bg-[#1D72E8] px-3 py-1 text-[10px] font-bold text-white whitespace-nowrap">
-                      {isRtl ? draft.footerHeroCtaAr : draft.footerHeroCtaEn}
-                    </span>
-                  </div>
-                )}
-
-                <div className="grid grid-cols-3 gap-3 text-[10px]">
-                  <div className="space-y-1">
-                    <p className="font-bold text-white">{isRtl ? 'تقنية متقدمة' : 'Advanced Technology'}</p>
-                    <p className="text-[#94A3B8] line-clamp-2">
-                      {isRtl ? 'مواقع ومتاجر · أنظمة وشبكات · ذكاء اصطناعي' : 'Websites · Systems · AI'}
-                    </p>
-                  </div>
-                  <div className="space-y-1">
-                    <p className="font-semibold text-white">{isRtl ? 'روابط الموقع' : 'Navigation'}</p>
-                    <p className="text-[#94A3B8]">{isRtl ? 'الرئيسية · الخدمات · المشاريع' : 'Home · Services · Projects'}</p>
-                  </div>
-                  <div className="space-y-1">
-                    <p className="font-semibold text-white">{isRtl ? 'بيانات التواصل' : 'Contact'}</p>
-                    <p className="text-[#94A3B8] truncate">advancedtechnology7710@gmail.com</p>
+                    <div className="space-y-1">
+                      <p className="font-semibold text-white">{isRtl ? 'روابط الموقع' : 'Navigation'}</p>
+                      <p className="text-[#CBD5E1]/85">{isRtl ? 'الرئيسية · الخدمات · المشاريع' : 'Home · Services · Projects'}</p>
+                    </div>
+                    <div className="space-y-1">
+                      <p className="font-semibold text-white">{isRtl ? 'بيانات التواصل' : 'Contact'}</p>
+                      <p className="text-[#CBD5E1]/85 truncate">advancedtechnology7710@gmail.com</p>
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div className="relative z-10 mt-4 flex items-center justify-between border-t border-white/15 pt-2.5 text-[10px] text-[#94A3B8]">
-                <span>© {new Date().getFullYear()} {isRtl ? 'تقنية متقدمة' : 'Advanced Technology'}</span>
-                <span className="text-[#38BDF8] font-semibold">
-                  {footerMode === 'classic'
-                    ? isRtl
-                      ? 'وضع كلاسيكي'
-                      : 'Classic'
-                    : footerMode === 'photo'
-                    ? isRtl
-                      ? 'هيرو صورة احترافية'
-                      : 'Pro Photo Hero'
-                    : isRtl
-                    ? 'هيرو متوهج مدمج'
-                    : 'Hybrid Hero'}
-                </span>
+                <div className="relative z-10 mt-4 flex items-center justify-between border-t border-white/15 pt-2.5 text-[10px] text-[#94A3B8]">
+                  <span>© {new Date().getFullYear()} {isRtl ? 'تقنية متقدمة' : 'AT'}</span>
+                  <span className="text-[#38BDF8] font-semibold">
+                    {footerDevice === 'mobile' ? '9:16' : '16:9'}
+                  </span>
+                </div>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#64748B] dark:text-[#94A3B8] border-b border-[#E2E8F0] dark:border-white/[0.08] pb-3">
-              <span className="truncate font-mono-tabular" title={footerImgUrl}>
-                {isRtl ? 'صورة التذييل:' : 'Footer asset:'} {footerFileName}
+              <span className="truncate font-mono-tabular" title={activeFooterImgUrl}>
+                {footerDevice === 'mobile'
+                  ? isRtl
+                    ? 'صورة التذييل للهاتف:'
+                    : 'Mobile footer asset:'
+                  : isRtl
+                  ? 'صورة التذييل للابتوب:'
+                  : 'Desktop footer asset:'}{' '}
+                {footerFileName}
               </span>
               <span className="font-semibold text-[#1D72E8] dark:text-[#38BDF8]">
                 {footerIsCloud ? 'Supabase Storage' : isRtl ? 'معرض الموقع' : 'Built-in Gallery'}
               </span>
             </div>
 
-            {/* Curated Footer Gallery */}
+            {/* Curated Footer Gallery (Desktop 16:9 vs Mobile 9:16) */}
             <div className="space-y-2">
               <p className="text-xs font-semibold text-[#0F172A] dark:text-[#E2E8F0]">
-                {isRtl ? 'صور هيرو التذييل الجاهزة' : 'Curated Footer Hero Photography'}
+                {footerDevice === 'mobile'
+                  ? isRtl
+                    ? 'صور هيرو التذييل الطولية للهاتف (9:16)'
+                    : 'Portrait Footer Photography for Mobile (9:16)'
+                  : isRtl
+                  ? 'صور هيرو التذييل العريضة للابتوب (16:9)'
+                  : 'Widescreen Footer Photography for Laptop (16:9)'}
               </p>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {FOOTER_CURATED_IMAGES.map((img) => {
-                  const selected = footerImgUrl === img.url;
+                {(footerDevice === 'mobile' ? FOOTER_MOBILE_CURATED : FOOTER_DESKTOP_CURATED).map((img) => {
+                  const selected = activeFooterImgUrl === img.url;
                   return (
                     <button
-                      key={img.url}
+                      key={`${footerDevice}-${img.url}`}
                       type="button"
                       onClick={() =>
-                        onPatchDraft({
-                          footerHeroImageUrl: img.url,
+                        applyImmediate({
+                          ...(footerDevice === 'mobile'
+                            ? { footerHeroMobileImageUrl: img.url }
+                            : { footerHeroImageUrl: img.url }),
                           ...(footerMode === 'classic' ? { footerHeroMode: 'photo' } : {}),
                         })
                       }
@@ -1024,7 +1242,11 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                           : 'border-[#E2E8F0] dark:border-white/[0.1] hover:border-[#2D8CFF]'
                       }`}
                     >
-                      <div className="aspect-[16/10] w-full overflow-hidden bg-[#040E1A]">
+                      <div
+                        className={`w-full overflow-hidden bg-[#040E1A] ${
+                          footerDevice === 'mobile' ? 'aspect-[3/4]' : 'aspect-[16/10]'
+                        }`}
+                      >
                         <img
                           src={img.url}
                           alt={isRtl ? img.labelAr : img.labelEn}
@@ -1041,14 +1263,30 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
             </div>
 
             <ImageSlotField
-              labelAr="رفع صورة هيرو التذييل المخصصة (تُحفظ وتظهر فوراً)"
-              labelEn="Upload Custom Footer Hero Image (Instant Live Sync)"
-              value={footerImgUrl}
-              onChange={(url) => onPatchDraft({ footerHeroImageUrl: url })}
+              labelAr={
+                footerDevice === 'mobile'
+                  ? 'رفع صورة هيرو التذييل للهاتف (طولية 9:16 — مزامنة فورية)'
+                  : 'رفع صورة هيرو التذييل للابتوب (عريضة 16:9 — مزامنة فورية)'
+              }
+              labelEn={
+                footerDevice === 'mobile'
+                  ? 'Upload Custom Mobile Footer Image (9:16)'
+                  : 'Upload Custom Desktop Footer Image (16:9)'
+              }
+              value={activeFooterImgUrl}
+              onChange={(url) =>
+                applyImmediate(
+                  footerDevice === 'mobile'
+                    ? { footerHeroMobileImageUrl: url }
+                    : { footerHeroImageUrl: url }
+                )
+              }
               onInstantSave={async (url) => {
                 const nextDraft: PageContent = {
                   ...draft,
-                  footerHeroImageUrl: url,
+                  ...(footerDevice === 'mobile'
+                    ? { footerHeroMobileImageUrl: url }
+                    : { footerHeroImageUrl: url }),
                   footerHeroMode: footerMode === 'classic' ? 'photo' : footerMode,
                 };
                 onPatchDraft(nextDraft);
@@ -1063,7 +1301,7 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
             />
           </div>
 
-          {/* Right: Footer Sliders + Tint + Focal Grid + Optional Footer Hero Banner Copy */}
+          {/* Right: Footer Sliders + Tint + Device Focal Grid + Optional Footer Hero Banner Copy */}
           <div className="xl:col-span-6 space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-[#F8FAFC] dark:bg-[#111A2B] p-4">
               <SliderControl
@@ -1072,7 +1310,7 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                 min={0}
                 max={100}
                 unit="%"
-                onChange={(v) => onPatchDraft({ footerHeroOpacity: v })}
+                onChange={(v) => applyDebounced({ footerHeroOpacity: v })}
               />
               <SliderControl
                 label={isRtl ? 'السطوع (Brightness)' : 'Brightness'}
@@ -1080,7 +1318,7 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                 min={40}
                 max={160}
                 unit="%"
-                onChange={(v) => onPatchDraft({ footerHeroBrightness: v })}
+                onChange={(v) => applyDebounced({ footerHeroBrightness: v })}
               />
               <SliderControl
                 label={isRtl ? 'التباين (Contrast)' : 'Contrast'}
@@ -1088,7 +1326,7 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                 min={60}
                 max={150}
                 unit="%"
-                onChange={(v) => onPatchDraft({ footerHeroContrast: v })}
+                onChange={(v) => applyDebounced({ footerHeroContrast: v })}
               />
               <SliderControl
                 label={isRtl ? 'التمويه (Blur)' : 'Backdrop Blur'}
@@ -1096,7 +1334,7 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                 min={0}
                 max={12}
                 unit="px"
-                onChange={(v) => onPatchDraft({ footerHeroBlur: v })}
+                onChange={(v) => applyDebounced({ footerHeroBlur: v })}
               />
               <div className="sm:col-span-2">
                 <SliderControl
@@ -1105,7 +1343,7 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                   min={0}
                   max={100}
                   unit="%"
-                  onChange={(v) => onPatchDraft({ footerHeroOverlayOpacity: v })}
+                  onChange={(v) => applyDebounced({ footerHeroOverlayOpacity: v })}
                 />
               </div>
             </div>
@@ -1126,7 +1364,7 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                       key={sw.hex}
                       type="button"
                       title={isRtl ? sw.ar : sw.en}
-                      onClick={() => onPatchDraft({ footerHeroOverlayColor: sw.hex })}
+                      onClick={() => applyImmediate({ footerHeroOverlayColor: sw.hex })}
                       style={{ backgroundColor: sw.hex }}
                       className={`h-7 w-7 rounded-md border transition-transform cursor-pointer ${
                         footerOverlayColor.toUpperCase() === sw.hex
@@ -1139,7 +1377,7 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                     <input
                       type="color"
                       value={footerOverlayColor}
-                      onChange={(e) => onPatchDraft({ footerHeroOverlayColor: e.target.value.toUpperCase() })}
+                      onChange={(e) => applyDebounced({ footerHeroOverlayColor: e.target.value.toUpperCase() })}
                       aria-label={isRtl ? 'لون تعتيم مخصص للتذييل' : 'Custom footer overlay tint'}
                       className="h-10 w-10 cursor-pointer border-0 p-0"
                     />
@@ -1148,10 +1386,24 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
               </div>
 
               <FocalPointPicker
-                label={isRtl ? 'موضع تركيز صورة التذييل' : 'Footer Image Focal Point'}
-                value={footerFocalPoint}
+                label={
+                  footerDevice === 'mobile'
+                    ? isRtl
+                      ? 'موضع تركيز صورة الهاتف'
+                      : 'Mobile Footer Focal Point'
+                    : isRtl
+                    ? 'موضع تركيز صورة اللابتوب'
+                    : 'Desktop Footer Focal Point'
+                }
+                value={activeFooterFocal}
                 lang={lang}
-                onChange={(v) => onPatchDraft({ footerHeroFocalPoint: v })}
+                onChange={(v) =>
+                  applyImmediate(
+                    footerDevice === 'mobile'
+                      ? { footerHeroMobileFocalPoint: v }
+                      : { footerHeroFocalPoint: v }
+                  )
+                }
               />
             </div>
 
@@ -1171,7 +1423,7 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                 <input
                   type="checkbox"
                   checked={footerShowBanner}
-                  onChange={(e) => onPatchDraft({ footerHeroShowBanner: e.target.checked })}
+                  onChange={(e) => applyImmediate({ footerHeroShowBanner: e.target.checked })}
                   className="h-4 w-4 accent-[#1D72E8]"
                 />
               </label>
@@ -1182,7 +1434,7 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                     <span className="text-[#475569] dark:text-[#CBD5E1]">عنوان هيرو التذييل (AR)</span>
                     <input
                       value={draft.footerHeroTitleAr || ''}
-                      onChange={(e) => onPatchDraft({ footerHeroTitleAr: e.target.value })}
+                      onChange={(e) => applyDebounced({ footerHeroTitleAr: e.target.value })}
                       className="w-full rounded-lg border border-[#E2E8F0] dark:border-white/[0.12] bg-white dark:bg-[#0B1220] text-[#0F172A] dark:text-[#F8FAFC] px-3 py-1.5 text-xs"
                     />
                   </label>
@@ -1190,7 +1442,7 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                     <span className="text-[#475569] dark:text-[#CBD5E1]">Footer Hero Title (EN)</span>
                     <input
                       value={draft.footerHeroTitleEn || ''}
-                      onChange={(e) => onPatchDraft({ footerHeroTitleEn: e.target.value })}
+                      onChange={(e) => applyDebounced({ footerHeroTitleEn: e.target.value })}
                       className="w-full rounded-lg border border-[#E2E8F0] dark:border-white/[0.12] bg-white dark:bg-[#0B1220] text-[#0F172A] dark:text-[#F8FAFC] px-3 py-1.5 text-xs"
                     />
                   </label>
@@ -1198,7 +1450,7 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                     <span className="text-[#475569] dark:text-[#CBD5E1]">وصف هيرو التذييل (AR)</span>
                     <input
                       value={draft.footerHeroSubtitleAr || ''}
-                      onChange={(e) => onPatchDraft({ footerHeroSubtitleAr: e.target.value })}
+                      onChange={(e) => applyDebounced({ footerHeroSubtitleAr: e.target.value })}
                       className="w-full rounded-lg border border-[#E2E8F0] dark:border-white/[0.12] bg-white dark:bg-[#0B1220] text-[#0F172A] dark:text-[#F8FAFC] px-3 py-1.5 text-xs"
                     />
                   </label>
@@ -1206,7 +1458,7 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                     <span className="text-[#475569] dark:text-[#CBD5E1]">Footer Hero Subtitle (EN)</span>
                     <input
                       value={draft.footerHeroSubtitleEn || ''}
-                      onChange={(e) => onPatchDraft({ footerHeroSubtitleEn: e.target.value })}
+                      onChange={(e) => applyDebounced({ footerHeroSubtitleEn: e.target.value })}
                       className="w-full rounded-lg border border-[#E2E8F0] dark:border-white/[0.12] bg-white dark:bg-[#0B1220] text-[#0F172A] dark:text-[#F8FAFC] px-3 py-1.5 text-xs"
                     />
                   </label>
@@ -1214,7 +1466,7 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                     <span className="text-[#475569] dark:text-[#CBD5E1]">نص زر الإجراء (AR)</span>
                     <input
                       value={draft.footerHeroCtaAr || ''}
-                      onChange={(e) => onPatchDraft({ footerHeroCtaAr: e.target.value })}
+                      onChange={(e) => applyDebounced({ footerHeroCtaAr: e.target.value })}
                       className="w-full rounded-lg border border-[#E2E8F0] dark:border-white/[0.12] bg-white dark:bg-[#0B1220] text-[#0F172A] dark:text-[#F8FAFC] px-3 py-1.5 text-xs"
                     />
                   </label>
@@ -1222,7 +1474,7 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                     <span className="text-[#475569] dark:text-[#CBD5E1]">Footer CTA Button (EN)</span>
                     <input
                       value={draft.footerHeroCtaEn || ''}
-                      onChange={(e) => onPatchDraft({ footerHeroCtaEn: e.target.value })}
+                      onChange={(e) => applyDebounced({ footerHeroCtaEn: e.target.value })}
                       className="w-full rounded-lg border border-[#E2E8F0] dark:border-white/[0.12] bg-white dark:bg-[#0B1220] text-[#0F172A] dark:text-[#F8FAFC] px-3 py-1.5 text-xs"
                     />
                   </label>
