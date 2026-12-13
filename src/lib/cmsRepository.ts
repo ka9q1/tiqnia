@@ -318,7 +318,7 @@ function normalizeHeroTextAlign(raw: unknown, fallback: HeroTextAlign = 'center'
   return fallback;
 }
 
-function normalizeHeroMobileHeight(raw: unknown, fallback: HeroMobileHeight = 'balanced'): HeroMobileHeight {
+function normalizeHeroMobileHeight(raw: unknown, fallback: HeroMobileHeight = 'full'): HeroMobileHeight {
   if (raw === 'full' || raw === 'balanced' || raw === 'compact') return raw;
   return fallback;
 }
@@ -377,7 +377,7 @@ export function normalizeHeroAndFooterVisuals(
       raw?.heroMobileFocalPoint,
       defaults.heroMobileFocalPoint || 'center center'
     ),
-    heroMobileHeight: normalizeHeroMobileHeight(raw?.heroMobileHeight, defaults.heroMobileHeight || 'balanced'),
+    heroMobileHeight: normalizeHeroMobileHeight(raw?.heroMobileHeight, defaults.heroMobileHeight || 'full'),
     heroTextAlign: normalizeHeroTextAlign(raw?.heroTextAlign, defaults.heroTextAlign || 'center'),
     hero3DOpacity: clampInt(raw?.hero3DOpacity, 20, 100, defaults.hero3DOpacity ?? 100),
     heroShowEyebrow: typeof raw?.heroShowEyebrow === 'boolean' ? raw.heroShowEyebrow : defaults.heroShowEyebrow !== false,

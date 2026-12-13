@@ -265,7 +265,7 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
   const heroFocalPoint: FocalPointValue = draft.heroFocalPoint || 'center center';
   const heroMobileFocalPoint: FocalPointValue = draft.heroMobileFocalPoint || 'center center';
   const activeHeroFocal = heroDevice === 'mobile' ? heroMobileFocalPoint : heroFocalPoint;
-  const heroMobileHeight: HeroMobileHeight = draft.heroMobileHeight || 'balanced';
+  const heroMobileHeight: HeroMobileHeight = draft.heroMobileHeight || 'full';
   const heroTextAlign: HeroTextAlign = draft.heroTextAlign === 'start' ? 'start' : 'center';
   const hero3DOpacity = typeof draft.hero3DOpacity === 'number' ? draft.hero3DOpacity : 100;
   const heroShowEyebrow = draft.heroShowEyebrow !== false;
@@ -940,8 +940,8 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                   <div className="grid grid-cols-3 gap-1 rounded-lg bg-white dark:bg-[#0B1220] p-1 border border-[#E2E8F0] dark:border-white/[0.1]">
                     {(
                       [
+                        { id: 'full' as HeroMobileHeight, ar: 'كامل الشاشة', en: 'Full Screen' },
                         { id: 'balanced' as HeroMobileHeight, ar: 'متوازن', en: 'Balanced' },
-                        { id: 'full' as HeroMobileHeight, ar: 'كامل', en: 'Full' },
                         { id: 'compact' as HeroMobileHeight, ar: 'مدمج', en: 'Compact' },
                       ] as const
                     ).map((h) => (

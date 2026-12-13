@@ -231,7 +231,7 @@ export const DEFAULT_PAGE_CONTENT: PageContent = {
   heroOverlayColor: '#040B16',
   heroFocalPoint: 'center center',
   heroMobileFocalPoint: 'center center',
-  heroMobileHeight: 'balanced',
+  heroMobileHeight: 'full',
   heroTextAlign: 'center',
   hero3DOpacity: 100,
   heroShow3D: true,
