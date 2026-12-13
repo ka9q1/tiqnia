@@ -1215,52 +1215,26 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                     </div>
                   )}
 
-                  {footerDevice === 'mobile' ? (
-                    <div className="space-y-2.5 text-[9.5px]">
-                      <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
-                        <div className="min-w-0">
-                          <p className="font-bold text-white truncate">{isRtl ? 'تقنية متقدمة' : 'Advanced Technology'}</p>
-                          <p className="text-[9px] text-[#CBD5E1]/80 truncate">
-                            {isRtl ? 'تقنية اليوم… تصنع نجاح الغد' : "Today's Technology"}
-                          </p>
-                        </div>
-                        <span className="rounded-md border border-white/20 bg-white/10 px-2 py-0.5 text-[9px] font-semibold text-white whitespace-nowrap">
+                  <div className="grid grid-cols-12 gap-2.5 text-[9.5px]">
+                    <div className="col-span-5 space-y-1">
+                      <p className="font-semibold text-white">{isRtl ? 'روابط الموقع' : 'Navigation'}</p>
+                      <p className="text-[#CBD5E1]/85 leading-relaxed">
+                        {isRtl ? 'الرئيسية · من نحن · الخدمات · المشاريع · تواصل معنا' : 'Home · About · Services · Projects · Contact'}
+                      </p>
+                    </div>
+                    <div className="col-span-7 space-y-1">
+                      <p className="font-semibold text-white">{isRtl ? 'بيانات التواصل' : 'Contact'}</p>
+                      <p className="text-[#CBD5E1]/85 truncate">advancedtechnology7710@gmail.com</p>
+                      <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                        <span className="inline-block rounded-md border border-[#56B4FF]/35 bg-[#56B4FF]/15 px-1.5 py-0.5 text-[8.5px] font-semibold text-[#7DD3FC]">
+                          {isRtl ? 'صفحة Facebook' : 'Facebook'}
+                        </span>
+                        <span className="inline-block rounded-md border border-white/20 bg-white/10 px-1.5 py-0.5 text-[8.5px] font-semibold text-white">
                           {isRtl ? 'English' : 'العربية'}
                         </span>
                       </div>
-                      <div className="grid grid-cols-12 gap-2">
-                        <div className="col-span-5 space-y-0.5">
-                          <p className="font-semibold text-white">{isRtl ? 'روابط الموقع' : 'Navigation'}</p>
-                          <p className="text-[#CBD5E1]/85">{isRtl ? 'الرئيسية' : 'Home'}</p>
-                          <p className="text-[#CBD5E1]/85">{isRtl ? 'الخدمات · المشاريع' : 'Services · Work'}</p>
-                        </div>
-                        <div className="col-span-7 space-y-1">
-                          <p className="font-semibold text-white">{isRtl ? 'بيانات التواصل' : 'Contact'}</p>
-                          <p className="text-[#CBD5E1]/85 truncate">advancedtechnology7710@gmail.com</p>
-                          <span className="inline-block rounded-md border border-[#56B4FF]/35 bg-[#56B4FF]/15 px-2 py-0.5 text-[8.5px] font-semibold text-[#7DD3FC]">
-                            {isRtl ? 'صفحة Facebook' : 'Facebook'}
-                          </span>
-                        </div>
-                      </div>
                     </div>
-                  ) : (
-                    <div className="grid grid-cols-3 gap-3 text-[10px]">
-                      <div className="space-y-1">
-                        <p className="font-bold text-white">{isRtl ? 'تقنية متقدمة' : 'Advanced Technology'}</p>
-                        <p className="text-[#CBD5E1]/85 line-clamp-2">
-                          {isRtl ? 'مواقع ومتاجر · أنظمة وشبكات · ذكاء اصطناعي' : 'Websites · Systems · AI'}
-                        </p>
-                      </div>
-                      <div className="space-y-1">
-                        <p className="font-semibold text-white">{isRtl ? 'روابط الموقع' : 'Navigation'}</p>
-                        <p className="text-[#CBD5E1]/85">{isRtl ? 'الرئيسية · الخدمات · المشاريع' : 'Home · Services · Projects'}</p>
-                      </div>
-                      <div className="space-y-1">
-                        <p className="font-semibold text-white">{isRtl ? 'بيانات التواصل' : 'Contact'}</p>
-                        <p className="text-[#CBD5E1]/85 truncate">advancedtechnology7710@gmail.com</p>
-                      </div>
-                    </div>
-                  )}
+                  </div>
                 </div>
 
                 <div className="relative z-10 mt-4 flex items-center justify-between border-t border-white/15 pt-2.5 text-[10px] text-[#94A3B8]">

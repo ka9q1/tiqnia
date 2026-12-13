@@ -214,50 +214,14 @@ export const Footer: React.FC = () => {
             </div>
           )}
 
-          {/* Compact Square-Proportioned Multi-Column Grid (Mirrors Laptop Layout on Mobile) */}
-          <div className="grid grid-cols-12 gap-x-3 gap-y-5 md:gap-10">
-            {/* Brand Summary */}
-            <div className="col-span-12 md:col-span-5 flex flex-row md:flex-col items-center md:items-start justify-between gap-3 border-b border-white/10 pb-4 md:border-b-0 md:pb-0 md:space-y-4">
-              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                <img
-                  src={settings.logoUrl}
-                  alt={isRtl ? settings.companyNameAr : settings.companyNameEn}
-                  className="h-10 w-10 sm:h-11 sm:w-11 rounded-full object-cover border border-white/20 shrink-0"
-                  width={44}
-                  height={44}
-                />
-                <div className="min-w-0">
-                  <p className="text-sm sm:text-base font-bold text-white truncate">
-                    {isRtl ? settings.companyNameAr : settings.companyNameEn}
-                  </p>
-                  <p className="text-[11px] sm:text-xs text-[#94A3B8] truncate">
-                    {isRtl ? settings.companyNameEn : settings.companyNameAr}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-[#CBD5E1]/85 md:hidden line-clamp-1">
-                    {isRtl ? settings.taglineAr : settings.taglineEn}
-                  </p>
-                </div>
-              </div>
-              <p className="hidden md:block max-w-md text-sm leading-relaxed text-[#CBD5E1]/90">
-                {isRtl ? settings.taglineAr : settings.taglineEn}
-              </p>
-              {/* Compact Square-Proportioned Language Button on Mobile Top Strip */}
-              <button
-                type="button"
-                onClick={toggleLang}
-                className="md:hidden inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-white/20 bg-white/[0.06] px-2.5 text-[11px] font-semibold text-[#E2E8F0] hover:border-white/35 hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <Globe className="h-3.5 w-3.5 text-[#56B4FF]" aria-hidden="true" />
-                <span>{isRtl ? 'English' : 'العربية'}</span>
-              </button>
-            </div>
-
-            {/* Navigation Links — Sits Side-by-Side Next to Contact Info on Mobile Just Like Laptop */}
-            <div className="col-span-5 md:col-span-3 space-y-2.5 sm:space-y-3">
+          {/* Clean Horizontal Footer Grid — No Duplicated Logo/Name */}
+          <div className="grid grid-cols-12 items-start gap-x-4 gap-y-5 sm:gap-8">
+            {/* Navigation Links — Horizontal Flow */}
+            <div className="col-span-5 sm:col-span-6 space-y-2.5 sm:space-y-3">
               <h3 className="text-xs sm:text-sm font-bold text-white">
                 {isRtl ? 'روابط الموقع' : 'Navigation'}
               </h3>
-              <ul className="grid grid-cols-1 gap-1.5 sm:gap-2.5 text-xs sm:text-sm">
+              <ul className="flex flex-wrap items-center gap-x-3.5 gap-y-2 sm:gap-x-6 sm:gap-y-2.5 text-xs sm:text-sm">
                 {links.map((item) => (
                   <li key={item.path}>
                     <a
@@ -266,7 +230,7 @@ export const Footer: React.FC = () => {
                         e.preventDefault();
                         navigate(item.path);
                       }}
-                      className="inline-flex items-center rounded-md py-0.5 text-[#CBD5E1]/85 transition-colors hover:text-white whitespace-nowrap"
+                      className="inline-flex items-center py-0.5 text-[#CBD5E1]/90 transition-colors hover:text-white whitespace-nowrap"
                     >
                       {isRtl ? item.labelAr : item.labelEn}
                     </a>
@@ -275,12 +239,12 @@ export const Footer: React.FC = () => {
               </ul>
             </div>
 
-            {/* Contact Info & Compact Square-Proportioned Action Buttons */}
-            <div className="col-span-7 md:col-span-4 space-y-2.5 sm:space-y-3">
+            {/* Contact Info & Compact Action Buttons */}
+            <div className="col-span-7 sm:col-span-6 space-y-2.5 sm:space-y-3">
               <h3 className="text-xs sm:text-sm font-bold text-white">
                 {isRtl ? 'بيانات التواصل' : 'Contact Information'}
               </h3>
-              <div className="space-y-2 sm:space-y-2.5 text-xs sm:text-sm text-[#CBD5E1]/85">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-y-1.5 sm:gap-x-6 sm:gap-y-2 text-xs sm:text-sm text-[#CBD5E1]/90">
                 <p className="flex items-center gap-2">
                   <MapPin className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#56B4FF] shrink-0" aria-hidden="true" />
                   <span className="truncate">{isRtl ? settings.locationAr : settings.locationEn}</span>
@@ -300,7 +264,7 @@ export const Footer: React.FC = () => {
                 )}
               </div>
 
-              <div className="pt-1.5 sm:pt-3 flex flex-wrap items-center gap-2">
+              <div className="pt-1 flex flex-wrap items-center gap-2">
                 {settings.facebookUrl && (
                   <a
                     href={settings.facebookUrl}
@@ -314,7 +278,7 @@ export const Footer: React.FC = () => {
                 <button
                   type="button"
                   onClick={toggleLang}
-                  className="hidden md:inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.05] px-3 text-xs font-semibold text-[#E2E8F0] hover:border-white/30 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex h-8 sm:h-9 items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.05] px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold text-[#E2E8F0] hover:border-white/30 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Globe className="h-3.5 w-3.5 text-[#56B4FF]" aria-hidden="true" />
                   <span>{isRtl ? 'English' : 'العربية'}</span>
@@ -323,7 +287,7 @@ export const Footer: React.FC = () => {
             </div>
           </div>
 
-          <div className="mt-6 sm:mt-10 flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-4 border-t border-white/12 pt-4 sm:pt-6 text-center sm:text-start text-[11px] sm:text-xs text-[#94A3B8]">
+          <div className="mt-5 sm:mt-8 flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-4 border-t border-white/12 pt-4 sm:pt-5 text-center sm:text-start text-[11px] sm:text-xs text-[#94A3B8]">
             <p>
               © {new Date().getFullYear()}{' '}
               {isRtl ? settings.companyNameAr : settings.companyNameEn}.{' '}
