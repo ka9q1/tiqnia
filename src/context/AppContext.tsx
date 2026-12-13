@@ -19,6 +19,7 @@ import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabaseClient';
 import { applyRuntimeThemeToDocument, DEFAULT_GLOBAL_THEME } from '../lib/themeEngine';
 import { smoothScrollToElement, smoothScrollToTop } from '../lib/smoothScroll';
 import { sendAnalyticsHeartbeat, trackAnalyticsEvent } from '../lib/analyticsClient';
+import { preloadImageUrls } from '../lib/imagePreload';
 import type {
   AdvisorRecommendation,
   FaqItem,
@@ -715,6 +716,26 @@ export function AppProvider({
     }
     ldEl.textContent = JSON.stringify(schemaPayload);
   }, [route, lang, snapshot.seo, snapshot.settings, snapshot.services, snapshot.projects, snapshot.faqs]);
+
+  // Eagerly warm active Hero & Footer Hero images so mode changes and scrolling render instantaneously
+  useEffect(() => {
+    const c = snapshot.content;
+    const isPhone = typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches;
+    const primaryUrls = isPhone
+      ? [c.heroMobileBackdropUrl, c.footerHeroMobileImageUrl, c.heroBackdropUrl, c.footerHeroImageUrl]
+      : [c.heroBackdropUrl, c.footerHeroImageUrl, c.heroMobileBackdropUrl, c.footerHeroMobileImageUrl];
+    preloadImageUrls(primaryUrls, true);
+    // Warm secondary above-the-fold visual assets softly in background
+    preloadImageUrls([c.introImageUrl, c.ctaBackdropUrl, snapshot.settings.logoUrl], false);
+  }, [
+    snapshot.content.heroBackdropUrl,
+    snapshot.content.heroMobileBackdropUrl,
+    snapshot.content.footerHeroImageUrl,
+    snapshot.content.footerHeroMobileImageUrl,
+    snapshot.content.introImageUrl,
+    snapshot.content.ctaBackdropUrl,
+    snapshot.settings.logoUrl,
+  ]);
 
   const navigate = useCallback(
     (to: string) => {

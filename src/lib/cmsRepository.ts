@@ -34,6 +34,7 @@ import type {
   ThemePreset,
 } from '../types/cms';
 import { getSupabaseClient, getSupabaseConfig, isSupabaseConfigured } from './supabaseClient';
+import { optimizeImageFileForWeb } from './imagePreload';
 import {
   DEFAULT_GLOBAL_THEME,
   DEFAULT_THEME_COLORS,
@@ -1817,14 +1818,26 @@ export async function uploadMediaFile(
 
   const client = getSupabaseClient();
   const safeCat = category.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || 'uploads';
-  const safeFileName = `${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
-  const storagePath = `${safeCat}/${safeFileName}`;
 
   if (client && isSupabaseConfigured()) {
+    const isMobileAsset = safeCat.includes('mobile');
+    const optimized = await optimizeImageFileForWeb(file, {
+      maxDimension: isMobileAsset ? 1080 : 1600,
+      quality: 0.82,
+    });
+    const uploadFile = optimized.file;
+    const uploadMime = optimized.mimeType || inferredMime;
+    const safeFileName = `${Date.now()}_${uploadFile.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+    const storagePath = `${safeCat}/${safeFileName}`;
+
     const bucketName = 'site-assets';
     const { error: uploadErr } = await client.storage
       .from(bucketName)
-      .upload(storagePath, file, { contentType: inferredMime, upsert: true });
+      .upload(storagePath, uploadFile, {
+        contentType: uploadMime,
+        cacheControl: '31536000',
+        upsert: true,
+      });
 
     if (uploadErr) {
       return {
@@ -1836,11 +1849,11 @@ export async function uploadMediaFile(
     const { data: pubData } = client.storage.from(bucketName).getPublicUrl(storagePath);
     const asset: MediaAsset = {
       id: crypto.randomUUID(),
-      name: file.name,
+      name: uploadFile.name,
       url: pubData.publicUrl,
       category: safeCat,
-      mimeType: inferredMime,
-      sizeBytes: file.size,
+      mimeType: uploadMime,
+      sizeBytes: uploadFile.size,
       licenseNote: licenseNote || 'Uploaded to Supabase Storage (site-assets)',
       createdAt: new Date().toISOString(),
     };

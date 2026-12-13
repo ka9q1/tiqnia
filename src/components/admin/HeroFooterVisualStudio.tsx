@@ -5,16 +5,20 @@ import {
   AlignRight,
   Box,
   Check,
+  ChevronDown,
   Image as ImageIcon,
   Layers,
   Loader2,
   Monitor,
   RotateCcw,
   Save,
+  SlidersHorizontal,
   Smartphone,
   Sparkles,
 } from 'lucide-react';
 import { ImageSlotField } from './ImageSlotField';
+import { StudioAiCoachBar } from './StudioAiCoachBar';
+import { preloadImageUrls } from '../../lib/imagePreload';
 import {
   PRO_FOOTER_HERO_IMAGE_URL,
   PRO_FOOTER_HERO_MOBILE_IMAGE_URL,
@@ -181,9 +185,25 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
   const isRtl = lang === 'ar';
   const [heroDevice, setHeroDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [footerDevice, setFooterDevice] = useState<'desktop' | 'mobile'>('desktop');
+  const [showHeroAdvanced, setShowHeroAdvanced] = useState<boolean>(false);
+  const [showFooterAdvanced, setShowFooterAdvanced] = useState<boolean>(false);
   const [syncState, setSyncState] = useState<'idle' | 'syncing' | 'synced'>('idle');
   const debounceTimerRef = useRef<number | null>(null);
   const syncedResetRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    // Eagerly warm curated Hero & Footer images so mode/preset switches in Admin are instantaneous
+    preloadImageUrls([
+      ...HERO_DESKTOP_CURATED.map((i) => i.url),
+      ...HERO_MOBILE_CURATED.map((i) => i.url),
+      ...FOOTER_DESKTOP_CURATED.map((i) => i.url),
+      ...FOOTER_MOBILE_CURATED.map((i) => i.url),
+      draft.heroBackdropUrl,
+      draft.heroMobileBackdropUrl,
+      draft.footerHeroImageUrl,
+      draft.footerHeroMobileImageUrl,
+    ]);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -726,9 +746,43 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
             />
           </div>
 
-          {/* Right: Full Studio Controls (Sliders, Overlay Tint, 9-Point Focal Grid, Alignment, Mobile Height, Toggles) */}
+          {/* Right: Embedded AI Quality Coach + Clean Collapsible Fine Controls */}
           <div className="xl:col-span-6 space-y-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-[#F8FAFC] dark:bg-[#111A2B] p-4">
+            <StudioAiCoachBar
+              scope="hero"
+              device={heroDevice}
+              lang={lang}
+              draft={draft}
+              onApplyPatch={applyImmediate}
+              notify={notify}
+            />
+
+            <div className="rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-[#F8FAFC] dark:bg-[#111A2B]">
+              <button
+                type="button"
+                onClick={() => setShowHeroAdvanced((prev) => !prev)}
+                className="flex w-full items-center justify-between gap-3 px-4 py-3 text-start cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2 text-xs font-bold text-[#0F172A] dark:text-[#F8FAFC]">
+                  <SlidersHorizontal className="h-3.5 w-3.5 text-[#1D72E8] dark:text-[#56B4FF]" aria-hidden="true" />
+                  <span>
+                    {isRtl
+                      ? 'التخصيص الدقيق (السطوع، التباين، التمويه، موضع الصورة والارتفاع)'
+                      : 'Fine Visual Controls (Brightness, Contrast, Blur, Focal & Height)'}
+                  </span>
+                </span>
+                <ChevronDown
+                  className={`h-4 w-4 text-[#64748B] transition-transform duration-200 ${
+                    showHeroAdvanced ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
+
+            {showHeroAdvanced && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-[#F8FAFC] dark:bg-[#111A2B] p-4">
               <SliderControl
                 label={isRtl ? 'وضوح الصورة (Opacity)' : 'Image Opacity'}
                 value={heroOpacity}
@@ -942,6 +996,8 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                 </label>
               </div>
             </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -1323,9 +1379,43 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
             />
           </div>
 
-          {/* Right: Footer Sliders + Tint + Device Focal Grid + Optional Footer Hero Banner Copy */}
+          {/* Right: Embedded AI Footer Coach + Clean Collapsible Fine Controls */}
           <div className="xl:col-span-6 space-y-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-[#F8FAFC] dark:bg-[#111A2B] p-4">
+            <StudioAiCoachBar
+              scope="footer"
+              device={footerDevice}
+              lang={lang}
+              draft={draft}
+              onApplyPatch={applyImmediate}
+              notify={notify}
+            />
+
+            <div className="rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-[#F8FAFC] dark:bg-[#111A2B]">
+              <button
+                type="button"
+                onClick={() => setShowFooterAdvanced((prev) => !prev)}
+                className="flex w-full items-center justify-between gap-3 px-4 py-3 text-start cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2 text-xs font-bold text-[#0F172A] dark:text-[#F8FAFC]">
+                  <SlidersHorizontal className="h-3.5 w-3.5 text-[#1D72E8] dark:text-[#56B4FF]" aria-hidden="true" />
+                  <span>
+                    {isRtl
+                      ? 'التخصيص الدقيق للتذييل (السطوع، التباين، التعتيم، موضع الصورة والشريط الترحيبي)'
+                      : 'Fine Footer Controls (Brightness, Contrast, Overlay, Focal & Banner)'}
+                  </span>
+                </span>
+                <ChevronDown
+                  className={`h-4 w-4 text-[#64748B] transition-transform duration-200 ${
+                    showFooterAdvanced ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
+
+            {showFooterAdvanced && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-[#F8FAFC] dark:bg-[#111A2B] p-4">
               <SliderControl
                 label={isRtl ? 'وضوح صورة التذييل' : 'Footer Image Opacity'}
                 value={footerOpacity}
@@ -1503,6 +1593,8 @@ export const HeroFooterVisualStudio: React.FC<HeroFooterVisualStudioProps> = ({
                 </div>
               )}
             </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

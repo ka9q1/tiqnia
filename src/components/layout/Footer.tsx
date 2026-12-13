@@ -125,7 +125,8 @@ export const Footer: React.FC = () => {
               alt=""
               aria-hidden="true"
               referrerPolicy="no-referrer"
-              loading="lazy"
+              loading="eager"
+              decoding="async"
               style={{
                 opacity: footerOpacity,
                 filter: footerImageFilter,
@@ -165,7 +166,8 @@ export const Footer: React.FC = () => {
               alt=""
               aria-hidden="true"
               referrerPolicy="no-referrer"
-              loading="lazy"
+              loading="eager"
+              decoding="async"
               className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-[0.07] mix-blend-luminosity"
             />
             <div

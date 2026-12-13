@@ -11,6 +11,7 @@ import {
   verifySupabaseBearerToken,
   type AgentRunRequest,
 } from './api/_lib/adminAgentCore';
+import { runStudioCoach, type StudioCoachRequest } from './api/_lib/studioCoachCore';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -115,6 +116,7 @@ async function startServer() {
       req.path === '/api/cms/upload' ||
       req.path === '/api/cms/state' ||
       req.path === '/api/admin/ai-theme' ||
+      req.path === '/api/admin/ai-studio-coach' ||
       req.path === '/api/admin/agent'
     ) {
       next();
@@ -1855,6 +1857,34 @@ STRICT ACCESSIBILITY & DESIGN RULES:
     });
     res.status(result.ok ? 200 : result.statusCode || 500).json(result);
   });
+
+  // --- Embedded AI Studio Coach (Live Quality Optimizer & 1-Click Suggestions for Hero & Footer) ---
+  app.post(
+    '/api/admin/ai-studio-coach',
+    express.json({ limit: '512kb' }),
+    async (req: Request, res: Response) => {
+      res.setHeader('Cache-Control', 'no-store');
+      const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+      if (!checkRateLimit(clientIp)) {
+        res.status(429).json({
+          ok: false,
+          error: 'تم تجاوز الحد المؤقت للطلبات. يرجى الانتظار قليلاً والمحاولة مجدداً.',
+        });
+        return;
+      }
+      const auth = await verifySupabaseBearerToken(req.headers.authorization);
+      if (!auth.ok) {
+        res.status(401).json({
+          ok: false,
+          error: 'غير مصرح. يرجى تسجيل الدخول لاستخدام محسن الجودة بالذكاء الاصطناعي.',
+        });
+        return;
+      }
+      const body = (req.body ?? {}) as StudioCoachRequest;
+      const result = await runStudioCoach(body);
+      res.status(result.ok ? 200 : result.statusCode || 500).json(result);
+    }
+  );
 
   app.all('/api/*', (_req: Request, res: Response) => {
     res.status(404).json({ ok: false, error: 'API endpoint not found.' });

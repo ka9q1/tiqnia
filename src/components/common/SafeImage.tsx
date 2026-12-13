@@ -42,6 +42,7 @@ export const SafeImage: React.FC<SafeImageProps> = ({
       src={src}
       alt={alt}
       loading={loading}
+      decoding="async"
       width={width}
       height={height}
       referrerPolicy="no-referrer"
