@@ -81,17 +81,43 @@ function getGeminiClient(): GoogleGenAI | null {
 async function generateWithRetry(
   ai: GoogleGenAI,
   params: Parameters<GoogleGenAI['models']['generateContent']>[0],
-  attempts = 2
+  attempts = 3
 ) {
   let lastErr: unknown;
   for (let i = 0; i < attempts; i += 1) {
     try {
-      return await ai.models.generateContent(params);
+      const useFallback = i > 0 && params.model === 'gemini-4-hydrogen';
+      const nextModel = useFallback ? 'gemini-3.5-flash-lite' : params.model;
+      let nextConfig = params.config;
+      if (useFallback && nextConfig && typeof nextConfig === 'object') {
+        const cfgCopy = { ...nextConfig } as Record<string, unknown>;
+        delete cfgCopy.thinkingConfig;
+        nextConfig = cfgCopy as typeof nextConfig;
+      }
+      return await ai.models.generateContent({
+        ...params,
+        model: nextModel,
+        config: nextConfig,
+      });
     } catch (err) {
       lastErr = err;
-      const status = (err as { status?: number })?.status;
-      if (i + 1 < attempts && (status === 429 || (status && status >= 500))) {
-        await new Promise((resolve) => setTimeout(resolve, 650 * (i + 1)));
+      const errObj = (err && typeof err === 'object' ? err : {}) as { status?: number; message?: string };
+      let status = errObj.status;
+      const msg = String(errObj.message || '');
+      if (!status && msg.startsWith('{') && msg.includes('"error"')) {
+        try {
+          const parsed = JSON.parse(msg) as { error?: { code?: number } };
+          status = parsed.error?.code;
+        } catch {
+          // ignore
+        }
+      }
+      const isTransient =
+        status === 429 ||
+        (status && status >= 500) ||
+        /UNAVAILABLE|high demand|temporarily|try again later|overloaded/i.test(msg);
+      if (i + 1 < attempts && isTransient) {
+        await new Promise((resolve) => setTimeout(resolve, 350 * (i + 1)));
         continue;
       }
       throw err;
@@ -1796,20 +1822,32 @@ STRICT ACCESSIBILITY & DESIGN RULES:
 
       res.json({ ok: true, proposals: sanitizedProposals });
     } catch (err) {
-      const apiErr = err as { status?: number; message?: string };
-      const status = apiErr.status || 500;
-      const errorMsg =
-        status === 429
-          ? lang === 'ar'
-            ? 'خدمة Gemini مزدحمة مؤقتاً. يرجى المحاولة بعد لحظات.'
-            : 'Gemini service is temporarily busy. Please retry shortly.'
-          : status === 401 || status === 403
-          ? lang === 'ar'
-            ? 'تعذر التحقق من مفتاح GEMINI_API_KEY على الخادم.'
-            : 'Invalid or unauthorized GEMINI_API_KEY on server.'
-          : lang === 'ar'
-          ? `حدث خطأ أثناء تحليل الصورة عبر Gemini: ${apiErr.message || 'خطأ غير متوقع'}`
-          : `Gemini analysis error: ${apiErr.message || 'Unexpected error'}`;
+      const errObj = (err && typeof err === 'object' ? err : {}) as { status?: number; message?: string };
+      const rawMsg = String(errObj.message || '');
+      let status = errObj.status || 500;
+      if (rawMsg.startsWith('{') && rawMsg.includes('"error"')) {
+        try {
+          const parsed = JSON.parse(rawMsg) as { error?: { code?: number } };
+          if (typeof parsed.error?.code === 'number') status = parsed.error.code;
+        } catch {
+          // ignore
+        }
+      }
+      const isBusy =
+        status === 429 ||
+        status === 503 ||
+        /UNAVAILABLE|high demand|temporarily|try again later/i.test(rawMsg);
+      const errorMsg = isBusy
+        ? lang === 'ar'
+          ? 'خوادم الذكاء الاصطناعي تشهد ضغطاً مؤقتاً حالياً. يرجى إعادة المحاولة بعد ثوانٍ قليلة.'
+          : 'AI servers are experiencing temporary high demand. Please retry shortly.'
+        : status === 401 || status === 403
+        ? lang === 'ar'
+          ? 'تعذر التحقق من مفتاح GEMINI_API_KEY على الخادم.'
+          : 'Invalid or unauthorized GEMINI_API_KEY on server.'
+        : lang === 'ar'
+        ? 'تعذر إكمال تحليل الصورة حالياً. يرجى المحاولة مرة أخرى.'
+        : 'Unable to complete image analysis right now. Please retry.';
 
       res.status(status >= 400 && status < 600 ? status : 500).json({
         ok: false,

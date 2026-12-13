@@ -1,4 +1,5 @@
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import { formatFriendlyGeminiError, generateContentWithFailover } from './geminiResilient.js';
 
 export type StudioCoachScope = 'hero' | 'footer';
 export type StudioCoachGoal = 'improve_quality' | 'mobile_balance' | 'executive_luxury' | 'boost_conversion';
@@ -296,8 +297,9 @@ ${JSON.stringify(relevantSnapshot)}
 Return optimalPatch and 3 one-click suggestions.`;
 
   try {
-    const response = await ai.models.generateContent({
+    const { response } = await generateContentWithFailover(ai, {
       model: 'gemini-4-hydrogen',
+      fallbackModel: 'gemini-3.5-flash-lite',
       contents: userPrompt,
       config: {
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
@@ -378,25 +380,16 @@ Return optimalPatch and 3 one-click suggestions.`;
       suggestions,
     };
   } catch (err) {
-    const apiErr = err as { status?: number; message?: string };
-    const status = apiErr.status || 500;
-    const errorMsg =
-      status === 429
-        ? lang === 'ar'
-          ? 'خدمة الذكاء الاصطناعي مزدحمة مؤقتاً. حاول بعد لحظات.'
-          : 'Gemini AI is temporarily busy. Please retry shortly.'
-        : status === 401 || status === 403 || status === 400
-        ? lang === 'ar'
-          ? 'تعذر التحقق من مفتاح GEMINI_API_KEY على الخادم.'
-          : 'Unable to verify GEMINI_API_KEY on server.'
-        : lang === 'ar'
-        ? `تعذر إكمال التحسين الذكي: ${apiErr.message || 'خطأ غير متوقع'}`
-        : `AI Studio Coach error: ${apiErr.message || 'Unexpected error'}`;
+    const friendly = formatFriendlyGeminiError(
+      err,
+      lang,
+      lang === 'ar' ? 'تعذر إكمال التحسين الذكي' : 'AI Studio Coach error'
+    );
 
     return {
       ok: false,
-      statusCode: status >= 400 && status < 600 ? status : 500,
-      error: errorMsg,
+      statusCode: friendly.statusCode,
+      error: friendly.message,
     };
   }
 }

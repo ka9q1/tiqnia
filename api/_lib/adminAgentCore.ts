@@ -1,4 +1,5 @@
 import { GoogleGenAI, Type, type Content, type FunctionDeclaration, type Part } from '@google/genai';
+import { formatFriendlyGeminiError, generateContentWithFailover } from './geminiResilient.js';
 
 export interface AgentAttachmentInput {
   name: string;
@@ -1451,18 +1452,21 @@ STRICT OPERATING RULES:
   const actions: AgentActionLog[] = [];
   let mutatedCms = false;
   let finalReply = '';
+  let lastModelUsed = MODEL_NAME;
 
   try {
     const MAX_ROUNDS = 6;
     for (let round = 0; round < MAX_ROUNDS; round += 1) {
-      const response = await ai.models.generateContent({
+      const { response, modelUsed } = await generateContentWithFailover(ai, {
         model: MODEL_NAME,
+        fallbackModel: 'gemini-3.5-flash-lite',
         contents,
         config: {
           systemInstruction,
           tools: [{ functionDeclarations: AGENT_TOOLS }],
         },
       });
+      lastModelUsed = modelUsed;
 
       const modelContent = response.candidates?.[0]?.content;
       const calls = response.functionCalls;
@@ -1526,24 +1530,18 @@ STRICT OPERATING RULES:
       reply: finalReply,
       actions,
       mutatedCms,
-      model: MODEL_NAME,
+      model: lastModelUsed,
     };
   } catch (err) {
-    const apiErr = err as { status?: number; message?: string };
-    const status = apiErr.status || 500;
+    const friendly = formatFriendlyGeminiError(
+      err,
+      lang,
+      lang === 'ar' ? 'حدث خطأ أثناء تنفيذ أمر الوكيل' : 'Agent execution error'
+    );
     return {
       ok: false,
-      statusCode: status >= 400 && status < 600 ? status : 500,
-      error:
-        status === 429
-          ? lang === 'ar'
-            ? 'خدمة Gemini مزدحمة مؤقتاً. يرجى المحاولة بعد لحظات.'
-            : 'Gemini is temporarily busy. Please retry shortly.'
-          : status === 401 || status === 403
-          ? lang === 'ar'
-            ? 'تعذر التحقق من مفتاح GEMINI_API_KEY على الخادم.'
-            : 'Invalid GEMINI_API_KEY on server.'
-          : apiErr.message || (lang === 'ar' ? 'حدث خطأ أثناء تنفيذ أمر الوكيل.' : 'Agent execution error.'),
+      statusCode: friendly.statusCode,
+      error: friendly.message,
       actions,
       mutatedCms,
     };

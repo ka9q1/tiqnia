@@ -41,6 +41,7 @@ export const StudioAiCoachBar: React.FC<StudioAiCoachBarProps> = ({
 }) => {
   const isRtl = lang === 'ar';
   const [loadingGoal, setLoadingGoal] = useState<StudioGoal | null>(null);
+  const [lastGoal, setLastGoal] = useState<StudioGoal>('improve_quality');
   const [result, setResult] = useState<StudioCoachApiResult | null>(null);
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [appliedIds, setAppliedIds] = useState<Record<string, boolean>>({});
@@ -55,6 +56,7 @@ export const StudioAiCoachBar: React.FC<StudioAiCoachBarProps> = ({
   };
 
   const handleRunCoach = async (goal: StudioGoal) => {
+    setLastGoal(goal);
     setLoadingGoal(goal);
     setErrorMsg('');
     try {
@@ -88,11 +90,14 @@ export const StudioAiCoachBar: React.FC<StudioAiCoachBarProps> = ({
 
       const data = (await res.json()) as StudioCoachApiResult;
       if (!res.ok || !data.ok) {
-        const err =
-          data.error ||
-          (isRtl ? 'تعذر الاتصال بالمساعد الذكي حالياً.' : 'Unable to reach AI Coach right now.');
-        setErrorMsg(err);
-        notify(err, true);
+        const rawErr = data.error || '';
+        const friendlyErr =
+          !rawErr || rawErr.includes('{"error"') || /UNAVAILABLE|high demand/i.test(rawErr)
+            ? isRtl
+              ? 'خدمة الذكاء الاصطناعي مزدحمة مؤقتاً الآن. اضغط "إعادة المحاولة" خلال ثوانٍ.'
+              : 'AI Coach is temporarily busy. Please click Retry in a few seconds.'
+            : rawErr;
+        setErrorMsg(friendlyErr);
         return;
       }
 
@@ -112,10 +117,9 @@ export const StudioAiCoachBar: React.FC<StudioAiCoachBarProps> = ({
       }
     } catch {
       const msg = isRtl
-        ? 'حدث خطأ في الاتصال بخدمة التحسين الذكي. حاول مجدداً.'
+        ? 'حدث خطأ في الاتصال بخدمة التحسين الذكي. اضغط إعادة المحاولة.'
         : 'Network error while contacting AI Coach. Please retry.';
       setErrorMsg(msg);
-      notify(msg, true);
     } finally {
       setLoadingGoal(null);
     }
@@ -202,11 +206,20 @@ export const StudioAiCoachBar: React.FC<StudioAiCoachBarProps> = ({
         </div>
       </div>
 
-      {/* Inline Error State */}
+      {/* Inline Error State with 1-click Retry */}
       {errorMsg && (
-        <p className="rounded-lg border border-rose-300/60 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 px-3 py-2 text-[11px] font-medium text-rose-700 dark:text-rose-300">
-          {errorMsg}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-300/60 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 px-3 py-2">
+          <p className="text-[11px] font-medium text-rose-700 dark:text-rose-300">{errorMsg}</p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void handleRunCoach(lastGoal)}
+            className="inline-flex h-7 items-center gap-1 rounded-md border border-rose-300 dark:border-rose-400/40 bg-white dark:bg-rose-500/20 px-2.5 text-[11px] font-bold text-rose-700 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-500/30 disabled:opacity-60 transition-colors shrink-0 cursor-pointer"
+          >
+            <RotateCcw className="h-3 w-3" aria-hidden="true" />
+            <span>{isRtl ? 'إعادة المحاولة' : 'Retry'}</span>
+          </button>
+        </div>
       )}
 
       {/* Clean Actionable AI Quality Analysis + 3 One-Click Suggestions */}

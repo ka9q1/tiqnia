@@ -1,4 +1,5 @@
 import { GoogleGenAI, Type } from '@google/genai';
+import { formatFriendlyGeminiError, generateContentWithFailover } from '../_lib/geminiResilient.js';
 
 interface ServerlessReq {
   method?: string;
@@ -184,8 +185,9 @@ STRICT ACCESSIBILITY & DESIGN RULES:
     : `Extract 3 complete harmonious UI theme proposals from this attached image. Ensure strict WCAG text contrast and valid 6-digit HEX codes.`;
 
   try {
-    const response = await ai.models.generateContent({
+    const { response } = await generateContentWithFailover(ai, {
       model: 'gemini-4-hydrogen',
+      fallbackModel: 'gemini-3.5-flash-lite',
       contents: [
         {
           inlineData: {
@@ -363,24 +365,15 @@ STRICT ACCESSIBILITY & DESIGN RULES:
 
     res.status(200).json({ ok: true, proposals: sanitizedProposals });
   } catch (err) {
-    const apiErr = err as { status?: number; message?: string };
-    const status = apiErr.status || 500;
-    const errorMsg =
-      status === 429
-        ? lang === 'ar'
-          ? 'خدمة Gemini مزدحمة مؤقتاً. يرجى المحاولة بعد لحظات.'
-          : 'Gemini service is temporarily busy. Please retry shortly.'
-        : status === 401 || status === 403 || status === 400
-        ? lang === 'ar'
-          ? 'تعذر التحقق من مفتاح GEMINI_API_KEY على الخادم.'
-          : 'Invalid or unauthorized GEMINI_API_KEY on server.'
-        : lang === 'ar'
-        ? `حدث خطأ أثناء تحليل الصورة عبر Gemini: ${apiErr.message || 'خطأ غير متوقع'}`
-        : `Gemini analysis error: ${apiErr.message || 'Unexpected error'}`;
+    const friendly = formatFriendlyGeminiError(
+      err,
+      lang,
+      lang === 'ar' ? 'تعذر تحليل الصورة بالذكاء الاصطناعي' : 'AI image analysis error'
+    );
 
-    res.status(status >= 400 && status < 600 ? status : 500).json({
+    res.status(friendly.statusCode).json({
       ok: false,
-      error: errorMsg,
+      error: friendly.message,
     });
   }
 }
