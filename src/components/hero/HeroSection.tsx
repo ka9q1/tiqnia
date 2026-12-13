@@ -174,14 +174,14 @@ export const HeroSection: React.FC = () => {
   const showHighlights = content.heroShowHighlights !== false;
   const showScrollCue = content.heroShowScrollCue !== false;
 
-  // Responsive mobile height class (100lvh extends edge-to-edge across full phone screen even with floating browser bars)
+  // Responsive mobile height class (92lvh lands just above mobile floating toolbars for refined edge framing)
   const mobileHeightPref = content.heroMobileHeight || 'full';
   const heroHeightClass =
     heroMode === '3d' || mobileHeightPref === 'full'
-      ? 'min-h-[100lvh] sm:min-h-[100svh]'
+      ? 'min-h-[92lvh] sm:min-h-[100svh]'
       : mobileHeightPref === 'compact'
-      ? 'min-h-[82dvh] sm:min-h-[100svh]'
-      : 'min-h-[94dvh] sm:min-h-[100svh]';
+      ? 'min-h-[78lvh] sm:min-h-[100svh]'
+      : 'min-h-[86lvh] sm:min-h-[100svh]';
 
   // On narrow portrait phones, editorial start alignment adapts gracefully while keeping full readability
   const isStartAlignedDesktop = resolvedTextAlign === 'start';
