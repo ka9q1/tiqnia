@@ -5,6 +5,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI, Type } from '@google/genai';
+import {
+  getAgentCapabilitiesStatus,
+  runAdminControlAgent,
+  verifySupabaseBearerToken,
+  type AgentRunRequest,
+} from './api/_lib/adminAgentCore';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -108,7 +114,8 @@ async function startServer() {
     if (
       req.path === '/api/cms/upload' ||
       req.path === '/api/cms/state' ||
-      req.path === '/api/admin/ai-theme'
+      req.path === '/api/admin/ai-theme' ||
+      req.path === '/api/admin/agent'
     ) {
       next();
       return;
@@ -1807,6 +1814,46 @@ STRICT ACCESSIBILITY & DESIGN RULES:
         error: errorMsg,
       });
     }
+  });
+
+  // --- Autonomous Admin AI Control Agent (Supabase + GitHub + Vercel + Gemini 4) ---
+  app.get('/api/admin/agent', async (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const auth = await verifySupabaseBearerToken(req.headers.authorization);
+    if (!auth.ok || !auth.token) {
+      res.status(401).json({
+        ok: false,
+        error: 'غير مصرح. يرجى تسجيل الدخول للوصول إلى الوكيل الذكي المتحكم.',
+      });
+      return;
+    }
+    res.json({ ok: true, capabilities: getAgentCapabilitiesStatus() });
+  });
+
+  app.post('/api/admin/agent', express.json({ limit: '16mb' }), async (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+    if (!checkRateLimit(clientIp)) {
+      res.status(429).json({
+        ok: false,
+        error: 'تم تجاوز الحد المؤقت للطلبات. يرجى الانتظار قليلاً والمحاولة مجدداً.',
+      });
+      return;
+    }
+    const auth = await verifySupabaseBearerToken(req.headers.authorization);
+    if (!auth.ok || !auth.token) {
+      res.status(401).json({
+        ok: false,
+        error: 'غير مصرح. يرجى تسجيل الدخول للوصول إلى الوكيل الذكي المتحكم.',
+      });
+      return;
+    }
+    const body = (req.body ?? {}) as AgentRunRequest;
+    const result = await runAdminControlAgent(body, {
+      jwt: auth.token,
+      adminEmail: auth.email || '',
+    });
+    res.status(result.ok ? 200 : result.statusCode || 500).json(result);
   });
 
   app.all('/api/*', (_req: Request, res: Response) => {

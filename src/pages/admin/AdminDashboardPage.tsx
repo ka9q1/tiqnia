@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity,
   BarChart3,
+  Bot,
   Briefcase,
   Check,
   Copy,
@@ -34,6 +35,7 @@ import {
 import { getSupabaseClient, isSupabaseConfigured } from '../../lib/supabaseClient';
 import type { ActivityLogItem, AdminProfile, AdminRole, InquiryItem, ThemeMode } from '../../types/cms';
 import { AdminAnalyticsPanel } from '../../components/admin/AdminAnalyticsPanel';
+import { AdminAiAgent } from '../../components/admin/AdminAiAgent';
 import { AdminThemeStudio } from '../../components/admin/AdminThemeStudio';
 import { AdminLoginPage, type ActiveAdminSession } from './AdminLoginPage';
 import {
@@ -51,6 +53,7 @@ import {
 
 type AdminTab =
   | 'overview'
+  | 'agent'
   | 'analytics'
   | 'theme'
   | 'content'
@@ -341,6 +344,7 @@ export const AdminDashboardPage: React.FC = () => {
 
   const navLinks: { id: AdminTab; ar: string; en: string; icon: React.ReactNode }[] = [
     { id: 'overview', ar: 'النظرة العامة', en: 'Overview', icon: <LayoutDashboard className="h-4 w-4" /> },
+    { id: 'agent', ar: 'الوكيل الذكي AI', en: 'AI Control Agent', icon: <Bot className="h-4 w-4" /> },
     { id: 'analytics', ar: 'التحليلات الفورية', en: 'Analytics', icon: <BarChart3 className="h-4 w-4" /> },
     { id: 'theme', ar: 'المظهر والألوان', en: 'Theme & Colors', icon: <Palette className="h-4 w-4" /> },
     { id: 'content', ar: 'إدارة المحتوى', en: 'Content', icon: <FileText className="h-4 w-4" /> },
@@ -782,6 +786,10 @@ export const AdminDashboardPage: React.FC = () => {
               inquiries={inquiries}
               onOpenInquiries={() => setActiveTab('inquiries')}
             />
+          )}
+
+          {activeTab === 'agent' && (
+            <AdminAiAgent actor={session} notify={notify} refreshPrivate={refreshPrivate} />
           )}
 
           {activeTab === 'theme' && (
