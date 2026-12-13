@@ -1,4 +1,4 @@
-import { runStudioCoach, type StudioCoachRequest } from '../_lib/studioCoachCore';
+import { runStudioCoach, type StudioCoachRequest } from '../_lib/studioCoachCore.js';
 
 interface ServerlessReq {
   method?: string;
